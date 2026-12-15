@@ -18,11 +18,11 @@ Stack: Next.js 15 (App Router) · React 19 · TypeScript · Tailwind · TanStack
 | Writes | Browser → `/api/*` route → the user's own session → `SECURITY DEFINER` function that re-checks role, ownership, version and business rules. Clients have **SELECT-only** table grants. |
 | Real-time | Postgres change events only *invalidate* queries; the UI re-reads from the DB. A reconnect triggers a full refresh, and a failed save always shows an error and re-reads real state. |
 | Concurrency | `leads.version` optimistic locking → a stale update returns HTTP 409 and the UI refreshes. Assignments take ordered row locks (no deadlocks). |
-| Ingestion | Raw webhook is stored first (`webhook_events`, unique per provider event id), then processed by one idempotent, de-duplicating SQL core. Failures retry with back-off via `/api/cron/reminders` (8 attempts). |
+| Ingestion | Raw webhook is stored first (`webhook_events`, unique per provider event id), then processed by one idempotent, de-duplicating SQL core. Failures retry with back-off via `/api/cron/webhook-retries` every 5 minutes (8 attempts). |
 | Dedupe | Match by mobile, then email, within the admission year. Different names on a shared parent phone/email are **never auto-merged** — they land in *Duplicate Review*. The first acquisition source and every touchpoint are kept. |
 | History | `audit_logs`, `lead_status_history`, `lead_activities`, `lead_notes` are append-only (DB trigger). |
 | Time | Everything is shown and bucketed in **Asia/Kolkata**. |
-| Reminders | `crm_run_reminders()` runs inside Postgres (pg_cron every 5 min when available) and from the cron route. Notifications persist until read. |
+| Reminders | `crm_run_reminders()` runs inside Postgres via pg_cron (upcoming every 5 min, overdue every 15 min). Notifications persist until read. |
 | Secrets | Server environment variables only. The Integrations page shows *whether* each is set, never the value. |
 
 Pipeline rules enforced in the database: unanswered/busy/switched-off calls never regress an Interested/Qualified lead; closing a lead requires a reason; *Callback requested* and *Counselling scheduled* require a follow-up time; **Admission Confirmed requires admin verification** (documents, eligibility and fee verified, or an audited override). Counsellors cannot export, cannot see integration settings, and cannot verify admissions.
@@ -32,7 +32,7 @@ Pipeline rules enforced in the database: unanswered/busy/switched-off calls neve
 ### 2.1 Supabase
 1. Create a Supabase project.
 2. **Authentication → Providers → Email**: keep Email enabled, **turn off "Allow new users to sign up"** (public registration must stay disabled), and set *Site URL* and redirect URLs to your CRM domain (`/auth/callback`).
-3. Apply the migrations **in order** (SQL editor, or `supabase db push`): `supabase/migrations/0001` … `0006`. The first migration enables `pg_trgm` (name similarity). `pg_cron` is optional — if it is unavailable, `/api/cron/reminders` provides the same reminders.
+3. Apply the migrations **in order** (SQL editor, or `supabase db push`): `supabase/migrations/0001` … `0006`. The first migration enables `pg_trgm` (name similarity). Migration `0007_supabase_cron.sql` schedules the recurring jobs (see **Supabase Cron** below).
 4. Enable Realtime for the tables listed in `0002_rls.sql` (the migration adds them to the `supabase_realtime` publication).
 
 ### 2.2 Environment
@@ -57,7 +57,7 @@ SEED_PASSWORD='12+ chars' npm run seed -- --yes     # 150 synthetic leads + 3 sy
 Seeded records are flagged `is_synthetic`, use `@example.invalid` emails and placeholder numbers that are not meant to be dialled.
 
 ### 2.5 Deploy to Vercel
-Import the repository, set the environment variables, deploy. `vercel.json` registers `/api/cron/reminders` **every 6 hours** (the Hobby-plan limit). On a Pro plan change the schedule to `*/5 * * * *`; with `pg_cron` available reminders already run every 5 minutes inside the database.
+Import the repository, set the environment variables, deploy. `vercel.json` contains no crons (Vercel Hobby allows daily crons only); recurring jobs run on Supabase Cron.
 
 ## 3. Connecting the landing page (Formspree stays intact)
 The landing page already supports a server-side CRM fan-out. **No landing-page code change is needed** — only environment variables on that project:
@@ -93,3 +93,30 @@ Official API only (no scraping). Webhook `https://<crm>/api/webhooks/whatsapp` w
 **Verified (automated, in this repo):** SQL migrations apply cleanly on a real PostgreSQL; business rules, RLS isolation, idempotency, concurrency and atomicity (tests above); TypeScript, ESLint and a production `next build` pass.
 
 **Not verified — requires your accounts:** a live Supabase project (Auth emails, Realtime delivery, PostgREST grants as seen through the Supabase API), a Vercel deployment, real Meta/WhatsApp credentials and webhooks, a real Formspree/landing-page submission, and browser rendering at phone/tablet/desktop widths. Treat these as acceptance steps for first deployment (§2–§5).
+
+
+## Supabase Cron (recurring jobs)
+
+| Job | Schedule | Runs |
+|---|---|---|
+| `sru-crm-upcoming-reminders` | `*/5 * * * *` | `crm_cron_run('upcoming')` in Postgres |
+| `sru-crm-overdue-followups` | `*/15 * * * *` | `crm_cron_run('overdue')` in Postgres |
+| `sru-crm-webhook-retries` | `*/5 * * * *` | pg_net POST → `/api/cron/webhook-retries` |
+
+Marketing-analytics sync (`0 */6 * * *`) and daily reports (`0 0 * * *`) are **not scheduled**: no such functionality exists in the code yet. Add a job when it does.
+Leads, WhatsApp, status changes and notifications stay event-driven (webhooks + Supabase Realtime); cron only handles time-based work.
+Security: endpoints require `Authorization: Bearer $CRON_SECRET`; the secret and app URL live in Supabase Vault, never in git. Each run takes an advisory lock, is logged in `cron_job_runs`, reminders are de-duplicated by flags + notification keys, retried webhooks are claimed atomically and capped at 8 attempts.
+
+### Activation steps
+1. Vercel → Project → Settings → Environment Variables: set `CRON_SECRET` (`openssl rand -hex 32`) and redeploy.
+2. Supabase Dashboard → Database → Extensions: enable **pg_cron** and **pg_net** (Vault is on by default).
+3. SQL Editor: run `supabase/migrations/0007_supabase_cron.sql` (re-runnable; it replaces the old `sru-crm-reminders` job).
+4. SQL Editor: store the secrets (use your real values; do not commit them):
+   ```sql
+   select vault.create_secret('https://YOUR-APP.vercel.app', 'crm_app_url');
+   select vault.create_secret('SAME_VALUE_AS_CRON_SECRET', 'crm_cron_secret');
+   -- to rotate: select vault.update_secret(id, 'new', 'crm_cron_secret') from vault.secrets where name = 'crm_cron_secret';
+   ```
+5. Verify: `select jobname, schedule, active from cron.job where jobname like 'sru-crm-%';` (3 rows), then after a few minutes
+   `select job, status, started_at, error from public.cron_job_runs order by id desc limit 20;` and
+   `select id, status_code, error_msg from net._http_response order by created desc limit 5;` (expect 200).

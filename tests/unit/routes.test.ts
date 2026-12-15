@@ -78,3 +78,16 @@ describe("TEST 9 — Meta webhook", async () => {
   });
   it("is Not Configured (503), not a fake success, without the app secret", async () => { delete process.env.META_APP_SECRET; expect((await POST(post("/api/webhooks/meta", body))).status).toBe(503); });
 });
+
+describe("cron endpoints", async () => {
+  const { POST } = await import("@/app/api/cron/webhook-retries/route");
+  const { GET } = await import("@/app/api/cron/reminders/route");
+  const call = (h: Record<string, string> = {}) => new NextRequest("http://localhost/api/cron/webhook-retries", { method: "POST", headers: h });
+  it("returns 503 when CRON_SECRET is not configured", async () => { delete process.env.CRON_SECRET; expect((await POST(call({ authorization: "Bearer x" }))).status).toBe(503); });
+  it("rejects missing or wrong bearer tokens", async () => {
+    process.env.CRON_SECRET = "c".repeat(32);
+    expect((await POST(call())).status).toBe(401);
+    expect((await POST(call({ authorization: "Bearer wrong" }))).status).toBe(401);
+    expect((await GET(new NextRequest("http://localhost/api/cron/reminders", { headers: { authorization: "Bearer wrong" } }))).status).toBe(401);
+  });
+});

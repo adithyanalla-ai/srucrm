@@ -95,6 +95,21 @@ describe("TEST 2/3/4 — assignment, status update, follow-up", () => {
     expect(new Date(next).getTime()).toBe(new Date(at).getTime());
   });
 
+  it("cron: mode runners are locked/logged/idempotent, anon cannot call them, migration re-applies without error", async () => {
+    await updateLead(cA, { p_lead_id: leadId, p_follow_up_at: hours(0.2) });
+    const r1 = await db.service(async (c) => (await c.query("select public.crm_cron_run('upcoming') r")).rows[0].r);
+    expect(r1.upcoming_notified).toBe(1);
+    const r2 = await db.service(async (c) => (await c.query("select public.crm_cron_run('upcoming') r")).rows[0].r);
+    expect(r2.upcoming_notified).toBe(0);
+    const log = await db.admin.query("select status from public.cron_job_runs where job = 'reminders:upcoming'");
+    expect(log.rows.length).toBe(2); expect(log.rows.every((x: any) => x.status === "OK")).toBe(true);
+    await expect(db.service(async (c) => c.query("select public.crm_cron_run('bogus')"))).rejects.toThrow();
+    await expect(db.as(cA, async (c) => c.query("select public.crm_cron_run('upcoming')"))).rejects.toThrow();
+    const sql = (await import("node:fs")).readFileSync((await import("node:path")).resolve(__dirname, "../../supabase/migrations/0007_supabase_cron.sql"), "utf8");
+    await db.admin.query(sql);   // idempotent re-run
+    await db.admin.query(sql);
+  });
+
   it("reminders: upcoming and overdue notifications fire from the database and never auto-complete", async () => {
     await updateLead(cA, { p_lead_id: leadId, p_follow_up_at: hours(0.2) });   // due in ~12 minutes
     const first = await db.service(async (c) => (await c.query("select public.crm_run_reminders() r")).rows[0].r);
