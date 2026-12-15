@@ -1,0 +1,98 @@
+# SRU Admissions CRM — Supabase & deployment setup (no CLI needed)
+
+Everything below is done in the **Supabase Dashboard** and **Vercel**. Do the parts in order. Nothing here deletes data, but
+migrations `0001`–`0006` can only be run **once** on a database (they create tables/types). If a run stops with "already exists",
+that migration was already applied: skip it and continue with the next file. Never run `0001` on a database that already holds students.
+
+## Part 1 — Vercel environment variables
+Vercel → project **srucrm** → Settings → Environment Variables → add for *Production* (and Preview), then **Redeploy**.
+
+| Variable | Group | Purpose / where to get it | Belongs in | Needed now | Visibility |
+|---|---|---|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | A+B | Supabase → Project Settings → API → *Project URL* | Vercel | Yes | Public |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | A+B | Same page → *anon public* key | Vercel | Yes | Public (safe by design; RLS protects data) |
+| `SUPABASE_SERVICE_ROLE_KEY` | B | Same page → *service_role* key. Bypasses RLS | Vercel | Yes | **Server only — never share** |
+| `NEXT_PUBLIC_APP_URL` | A | Your live URL, e.g. `https://srucrm.vercel.app` (used in invite links) | Vercel | Yes | Public |
+| `CRON_SECRET` | C | Make one: any 32+ random characters (e.g. a password-manager generated string, or `openssl rand -hex 32`) | Vercel **and** Supabase Vault (as `crm_cron_secret`) | Yes | **Server only** |
+| `WEBSITE_INGEST_TOKEN` | F (website leads) | Random token; must equal `CRM_LEAD_TOKEN` on your landing page | Vercel | When website form is connected | Server only |
+| `WEBSITE_WEBHOOK_SECRET` | F | Optional HMAC secret; equals `LEAD_WEBHOOK_SECRET` on the landing page | Vercel | Optional | Server only |
+| `FORMSPREE_WEBHOOK_TOKEN` | F | Optional shared token for Formspree forwarding (paid plan) | Vercel | Optional | Server only |
+| `META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_PAGE_ACCESS_TOKEN` | D | Meta developer app (Lead Ads). Verify token = any string you choose | Vercel | Later | Server only |
+| `META_GRAPH_API_VERSION` | D | Default `v21.0` | Vercel | No | Server only |
+| `META_MARKETING_ACCESS_TOKEN`, `META_AD_ACCOUNT_ID` | D/F | Ad-spend reporting (optional) | Vercel | Later | Server only |
+| `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID` | E | WhatsApp Business Cloud API (Meta) | Vercel | Later | Server only |
+| `AI_CALLING_WEBHOOK_SECRET` | F | Future AI-calling provider | Vercel | No | Server only |
+| `NEXT_PUBLIC_CAMPAIGN_START` | F | Optional date for campaign dashboards | Vercel | No | Public |
+
+Blank optional variables are fine: the CRM builds and deploys, and those integrations show **Not Configured**.
+Supabase Vault (Part 4) holds only two secrets: `crm_app_url` and `crm_cron_secret`.
+
+## Part 2 — Supabase Auth settings
+Dashboard → **Authentication → Sign In / Providers → Email**: keep Email on, turn **off** "Allow new users to sign up".
+**Authentication → URL Configuration**: Site URL = your `NEXT_PUBLIC_APP_URL`; add redirect URL `https://YOUR-APP/auth/callback`.
+
+## Part 3 — Extensions and migrations
+1. **Database → Extensions**: search and enable **pg_cron** and **pg_net**. (Vault is on by default; `pg_trgm` is enabled by migration 0001.)
+2. **SQL Editor → New query**. For each file below, in this order, open the file from the GitHub repo (`supabase/migrations/…`), copy all of it, paste, click **Run**. Expect "Success. No rows returned".
+
+| Order | File | Creates |
+|---|---|---|
+| 1 | `0001_schema.sql` | extension pg_trgm, enums, `user_profiles`, `leads`, `lead_assignments`, `lead_status_history`, `lead_notes`, `call_logs`, `follow_ups`, `notifications`, `webhook_events`, WhatsApp, applications/admissions, `audit_logs`, `app_settings`… |
+| 2 | `0002_rls.sql` | Row-level security (admin vs counsellor) and the **Realtime** publication |
+| 3 | `0003_functions.sql` | Lead assignment, status/call-outcome/follow-up functions, pipeline rules |
+| 4 | `0004_ingest.sql` | De-duplicating lead ingestion (website, Meta, WhatsApp) |
+| 5 | `0005_analytics.sql` | Dashboard and campaign analytics functions |
+| 6 | `0006_reminders_and_lockdown.sql` | Reminder function, function privilege lockdown |
+| 7 | `0007_supabase_cron.sql` | `cron_job_runs`, `crm_cron_run`, `crm_cron_call`, the 3 scheduled jobs (needs pg_cron/pg_net on, and Vault secrets from Part 4 to *run* the HTTP job) |
+
+`0007` is safe to re-run. If it prints "pg_cron is not enabled", enable the extension (step 1) and run `0007` again.
+Check: `select count(*) from public.user_profiles;` runs without error (returns 0 on a new project).
+
+## Part 4 — Vault secrets (SQL Editor)
+Replace the two placeholder values with your real ones, then run. Never paste real values into GitHub or chat.
+```sql
+select vault.create_secret('https://YOUR-APP.vercel.app', 'crm_app_url');
+select vault.create_secret('PASTE_THE_SAME_VALUE_AS_VERCEL_CRON_SECRET', 'crm_cron_secret');
+```
+Check names only (values stay hidden): `select name from vault.secrets where name like 'crm_%';` → 2 rows.
+To change a value later: `select vault.update_secret(id, 'new-value') from vault.secrets where name = 'crm_cron_secret';`
+Do not run `create_secret` twice for the same name.
+
+## Part 5 — First administrator (no public sign-up)
+1. **Authentication → Users → Add user → Create new user**: enter the admin email and a strong password (12+ chars, letters and numbers), tick **Auto Confirm User**. Copy the new user's **UID**.
+2. SQL Editor (use the real UID, name and email):
+```sql
+insert into public.user_profiles (id, full_name, email, role)
+values ('PASTE-UID-HERE', 'Admissions Admin', 'admin@example.edu', 'ADMIN');
+```
+   Roles in this app are exactly `ADMIN` and `COUNSELLOR`. (Alternative with a computer: `npm run create-admin` does both steps.)
+3. Open `https://YOUR-APP.vercel.app/login`, sign in. You land in the **Admin** workspace. Check: `select email, role, is_active from public.user_profiles;` shows `ADMIN`, `true`.
+4. Counsellors: in the CRM go to **Counsellors** (admin menu), click **Add counsellor**, choose *Send an invitation email* (recommended) or *Set a temporary password*. The app creates the login and the `COUNSELLOR` profile for you.
+
+## Part 6 — Verify the scheduled jobs
+```sql
+select jobname, schedule, active from cron.job where jobname like 'sru-crm-%' order by jobname;
+```
+Expect exactly 3 rows: `sru-crm-overdue-followups` `*/15 * * * *`, `sru-crm-upcoming-reminders` `*/5 * * * *`, `sru-crm-webhook-retries` `*/5 * * * *`, all `active = true`.
+
+Wait ~10 minutes, then:
+```sql
+select job, status, started_at, error from public.cron_job_runs order by id desc limit 20;
+select id, status_code, error_msg, created from net._http_response order by created desc limit 5;
+```
+Expect `reminders:upcoming` / `reminders:overdue` rows with `OK`, `webhook-retries` rows `ENQUEUED`, then `webhook-retries:run` `OK`, and `status_code = 200`.
+
+## Part 7 — Real-time test
+Sign in as admin → create a manual lead → assign it to a counsellor. In a second browser (counsellor login) the lead appears without refreshing; change its status and the admin dashboard updates live.
+
+## Troubleshooting
+| Symptom | Fix |
+|---|---|
+| `type … already exists` / `relation … already exists` | That migration already ran. Skip to the next file. |
+| `schema "cron" does not exist` / warning from 0007 | Enable **pg_cron**, re-run `0007`. |
+| `cron_job_runs` shows `Vault secrets … not set` | Run Part 4. |
+| `status_code` 401 | `crm_cron_secret` differs from Vercel `CRON_SECRET` — update the Vault secret or the Vercel variable (redeploy after changing Vercel). |
+| `status_code` 503 | `CRON_SECRET` or `SUPABASE_SERVICE_ROLE_KEY` missing in Vercel; redeploy. |
+| `status_code` 404 / no response | `crm_app_url` wrong, or the deployment doesn't include `/api/cron/webhook-retries` yet. |
+| Login works but no menu / redirect loop | The user has no `user_profiles` row (Part 5 step 2) or `is_active` is false. |
+| Invite emails not arriving | Check Authentication → URL Configuration and email rate limits, or create counsellors "with password". |
