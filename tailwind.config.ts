@@ -1,0 +1,29 @@
+import type { Config } from "tailwindcss";
+
+const config: Config = {
+  content: ["./src/**/*.{ts,tsx}"],
+  theme: {
+    extend: {
+      colors: {
+        brand: { orange: "#F58220", red: "#C92026", gold: "#FFB52E", ivory: "#FFFBF5", charcoal: "#171D2B" },
+        app: { bg: "#F7F8FA", muted: "#667085", border: "#E5E7EB" },
+        ok: "#16A34A",
+        warn: "#D97706",
+        info: "#2563EB",
+        danger: "#DC2626",
+      },
+      fontFamily: { sans: ["Montserrat Variable", "Montserrat", "sans-serif"] },
+      backgroundImage: { "brand-gradient": "linear-gradient(135deg, #F58220 0%, #C92026 100%)" },
+      boxShadow: { card: "0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06)" },
+      keyframes: {
+        shimmer: { "100%": { transform: "translateX(100%)" } },
+        slidein: { from: { transform: "translateX(100%)" }, to: { transform: "translateX(0)" } },
+        fadein: { from: { opacity: "0" }, to: { opacity: "1" } },
+        slideinleft: { from: { transform: "translateX(-100%)" }, to: { transform: "translateX(0)" } },
+      },
+      animation: { slidein: "slidein .2s ease-out", "slidein-left": "slideinleft .2s ease-out", fadein: ".15s ease-out" },
+    },
+  },
+  plugins: [],
+};
+export default config;

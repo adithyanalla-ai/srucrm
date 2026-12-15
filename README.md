@@ -1,0 +1,95 @@
+# SRU Admissions CRM
+
+Internal lead-management system for **Shri Rawatpura Sarkar University, Raipur — Admissions 2027**. It sits behind the public landing page (https://sruraipur.vercel.app) and gathers every enquiry — Meta Lead Ads, the website, WhatsApp Business, manual entry and CSV/Excel imports — into one Postgres database with two workspaces:
+
+* **Admin workspace** (`/admin`) — all leads, assignment, pipeline, team performance, analytics, integrations, import/export, audit logs, settings.
+* **Counsellor workspace** (`/counsellor`) — only the leads assigned to that counsellor; mobile-first call workflow, follow-ups, calendar, inbox.
+
+Stack: Next.js 15 (App Router) · React 19 · TypeScript · Tailwind · TanStack Query/Table · Recharts · React Hook Form + Zod · Supabase (Postgres, Auth, Realtime, RLS) · Vercel.
+
+> **Status honesty.** This repository contains complete application code, migrations and tests. Nothing here has been deployed or connected to Meta, WhatsApp or a live Supabase project by the author of this code — see *What has and has not been verified* at the end.
+
+## 1. How it works
+
+| Concern | Design |
+|---|---|
+| Source of truth | Postgres only. The browser holds no authoritative state (no localStorage as DB). |
+| Reads | Browser → Supabase with the user's session; **row-level security** limits counsellors to their own leads. |
+| Writes | Browser → `/api/*` route → the user's own session → `SECURITY DEFINER` function that re-checks role, ownership, version and business rules. Clients have **SELECT-only** table grants. |
+| Real-time | Postgres change events only *invalidate* queries; the UI re-reads from the DB. A reconnect triggers a full refresh, and a failed save always shows an error and re-reads real state. |
+| Concurrency | `leads.version` optimistic locking → a stale update returns HTTP 409 and the UI refreshes. Assignments take ordered row locks (no deadlocks). |
+| Ingestion | Raw webhook is stored first (`webhook_events`, unique per provider event id), then processed by one idempotent, de-duplicating SQL core. Failures retry with back-off via `/api/cron/reminders` (8 attempts). |
+| Dedupe | Match by mobile, then email, within the admission year. Different names on a shared parent phone/email are **never auto-merged** — they land in *Duplicate Review*. The first acquisition source and every touchpoint are kept. |
+| History | `audit_logs`, `lead_status_history`, `lead_activities`, `lead_notes` are append-only (DB trigger). |
+| Time | Everything is shown and bucketed in **Asia/Kolkata**. |
+| Reminders | `crm_run_reminders()` runs inside Postgres (pg_cron every 5 min when available) and from the cron route. Notifications persist until read. |
+| Secrets | Server environment variables only. The Integrations page shows *whether* each is set, never the value. |
+
+Pipeline rules enforced in the database: unanswered/busy/switched-off calls never regress an Interested/Qualified lead; closing a lead requires a reason; *Callback requested* and *Counselling scheduled* require a follow-up time; **Admission Confirmed requires admin verification** (documents, eligibility and fee verified, or an audited override). Counsellors cannot export, cannot see integration settings, and cannot verify admissions.
+
+## 2. Setup
+
+### 2.1 Supabase
+1. Create a Supabase project.
+2. **Authentication → Providers → Email**: keep Email enabled, **turn off "Allow new users to sign up"** (public registration must stay disabled), and set *Site URL* and redirect URLs to your CRM domain (`/auth/callback`).
+3. Apply the migrations **in order** (SQL editor, or `supabase db push`): `supabase/migrations/0001` … `0006`. The first migration enables `pg_trgm` (name similarity). `pg_cron` is optional — if it is unavailable, `/api/cron/reminders` provides the same reminders.
+4. Enable Realtime for the tables listed in `0002_rls.sql` (the migration adds them to the `supabase_realtime` publication).
+
+### 2.2 Environment
+Copy `.env.example` → `.env.local` (local) or add the variables in Vercel. Required: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server only), `CRON_SECRET`. The rest are per-integration and may stay blank — those integrations then show **Not Configured**.
+
+### 2.3 First administrator
+```bash
+ADMIN_EMAIL=you@sru.edu.in ADMIN_NAME="Admissions Admin" ADMIN_PASSWORD='12+ chars with letters and numbers' npm run create-admin
+```
+Then sign in at `/login` and add counsellors on **Counsellors** (invitation email, or a temporary password).
+
+### 2.4 Local development
+```bash
+npm install
+npm run dev            # http://localhost:3000
+npm run typecheck && npm run lint && npm test && npm run build
+```
+Optional demo data (never run against production — the script refuses `NODE_ENV/VERCEL_ENV/CRM_ENV=production` and refuses any database that already contains real leads):
+```bash
+SEED_PASSWORD='12+ chars' npm run seed -- --yes     # 150 synthetic leads + 3 synthetic counsellors
+```
+Seeded records are flagged `is_synthetic`, use `@example.invalid` emails and placeholder numbers that are not meant to be dialled.
+
+### 2.5 Deploy to Vercel
+Import the repository, set the environment variables, deploy. `vercel.json` registers `/api/cron/reminders` **every 6 hours** (the Hobby-plan limit). On a Pro plan change the schedule to `*/5 * * * *`; with `pg_cron` available reminders already run every 5 minutes inside the database.
+
+## 3. Connecting the landing page (Formspree stays intact)
+The landing page already supports a server-side CRM fan-out. **No landing-page code change is needed** — only environment variables on that project:
+```
+NEXT_PUBLIC_LEAD_DELIVERY=server
+CRM_LEAD_ENDPOINT=https://<your-crm-domain>/api/leads/website
+CRM_LEAD_TOKEN=<same value as WEBSITE_INGEST_TOKEN here>
+```
+Formspree remains the critical delivery; the CRM call is non-critical and idempotent (`submission_id` is the key). Until these are set the website feeds only Formspree. After setting them, submit the form once and confirm the lead appears — only then does the Integrations page show *Connected*.
+Optional second path: a Formspree webhook to `/api/webhooks/formspree?token=<FORMSPREE_WEBHOOK_TOKEN>` (paid Formspree plans).
+
+## 4. Meta Lead Ads
+1. Create a Meta app (Business), add **Webhooks**, subscribe your Page to `leadgen`.
+2. Callback URL `https://<crm>/api/webhooks/meta`, verify token = `META_VERIFY_TOKEN`.
+3. Set `META_APP_SECRET` and a Page access token with `leads_retrieval`, `pages_manage_metadata`, `pages_show_list` as `META_PAGE_ACCESS_TOKEN`. Business verification/App Review may be required by Meta before production leads flow.
+4. Use **Integrations → Test connection**. Historical leads can be pulled per form via `POST /api/integrations/meta/sync` (admin).
+Spend metrics need `META_MARKETING_ACCESS_TOKEN` + `META_AD_ACCOUNT_ID`; without verified spend, cost columns read **Not Available** (never ₹0).
+
+## 5. WhatsApp Business Cloud API
+Official API only (no scraping). Webhook `https://<crm>/api/webhooks/whatsapp` with `WHATSAPP_VERIFY_TOKEN`; set `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`. Free-form replies are possible only inside WhatsApp's 24-hour window; outside it the inbox says so. Without credentials the inbox is empty and counsellors use "Open in WhatsApp".
+
+## 6. Operations
+* **Backups/recovery**: enable Supabase daily backups (and PITR on paid plans). Restore = restore the project, re-check env vars, run `GET /api/health`.
+* **Retention**: Settings → Data retention (months). Nothing is deleted automatically; closed/inactive leads past the window are for admin review.
+* **Corrections & deletion requests**: admins can edit any profile field; *Data erasure* on a lead anonymises personal data permanently (audit trail keeps only that it happened).
+* **Exports**: admin-only, formula-injection-safe CSV, every export audited.
+* **Rotating a secret**: change the env var, redeploy, run *Test connection*.
+
+## 7. Tests
+`npm test` runs: 30 real-Postgres tests (embedded Postgres with stubbed Supabase auth) covering ingestion, assignment, workflow rules, follow-ups, reassignment, duplicates, RLS/permission denial, admission verification, webhook replay, concurrency, rollback atomicity, import/erasure and the seed contract; plus unit tests for phone normalisation, UTM attribution, Meta field mapping, HMAC/bearer checks, schemas and IST ranges, and mocked-database HTTP tests for the website and Meta webhook routes.
+
+## 8. What has and has not been verified
+**Verified (automated, in this repo):** SQL migrations apply cleanly on a real PostgreSQL; business rules, RLS isolation, idempotency, concurrency and atomicity (tests above); TypeScript, ESLint and a production `next build` pass.
+
+**Not verified — requires your accounts:** a live Supabase project (Auth emails, Realtime delivery, PostgREST grants as seen through the Supabase API), a Vercel deployment, real Meta/WhatsApp credentials and webhooks, a real Formspree/landing-page submission, and browser rendering at phone/tablet/desktop widths. Treat these as acceptance steps for first deployment (§2–§5).

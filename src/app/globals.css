@@ -1,0 +1,15 @@
+@import "@fontsource-variable/montserrat";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+html, body { font-family: "Montserrat Variable", Montserrat, sans-serif; background: #F7F8FA; color: #171D2B; -webkit-font-smoothing: antialiased; }
+* { border-color: #E5E7EB; }
+:focus-visible { outline: 2px solid #F58220; outline-offset: 2px; }
+::selection { background: #FFB52E55; }
+.skeleton { position: relative; overflow: hidden; background: #EEF0F3; border-radius: 6px; }
+.skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent); animation: shimmer 1.4s infinite; }
+@media (prefers-reduced-motion: reduce) { .skeleton::after, .animate-slidein, .animate-fadein { animation: none !important; } }
+.scroll-thin::-webkit-scrollbar { height: 8px; width: 8px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: #D0D5DD; border-radius: 8px; }

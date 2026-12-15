@@ -1,0 +1,66 @@
+"use client";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import { unwrap, useDirectory, nameOf, useRpc } from "@/hooks/useData";
+import { PageHeader, EmptyState } from "@/components/ui/primitives";
+import { SourceBadge } from "@/components/ui/badges";
+import { BarList, FunnelViz, QueryBoundary, Section, SourceDonut, Stat, StatGrid, TrendChart, useCharts, useRange, useStats } from "./parts";
+import { fmtDateTime, num, pct, relativeTime } from "@/lib/utils";
+import type { Lead } from "@/lib/types";
+import { FOLLOW_UP_TYPE_MAP, STAGE_MAP } from "@/lib/constants";
+
+const base = (a: boolean) => (a ? "/admin" : "/counsellor");
+export function DashboardView({ role }: { role: "ADMIN" | "COUNSELLOR" }) {
+  const admin = role === "ADMIN"; const r = useRange("30d"); const stats = useStats(r.args); const charts = useCharts(r.args); const { data: dir } = useDirectory();
+  const L = `${base(admin)}/leads`; const s = stats.data ?? {};
+  const recent = useQuery({ queryKey: ["leads", "recent"], queryFn: async () => unwrap(await supabaseBrowser().from("leads").select("id, full_name, programme, state, stage, acquisition_source, acquisition_platform, assigned_to, created_at").is("deleted_at", null).order("created_at", { ascending: false }).limit(8)) as Partial<Lead>[] });
+  const due = useQuery({ queryKey: ["follow-ups", "due-soon"], queryFn: async () => unwrap(await supabaseBrowser().from("follow_ups").select("id, type, scheduled_at, lead_id, leads(full_name)").eq("status", "PENDING").order("scheduled_at").limit(8)) as any[] });
+  const changes = useQuery({ queryKey: ["recent-status"], queryFn: async () => unwrap(await supabaseBrowser().from("lead_status_history").select("id, lead_id, new_stage, previous_stage, changed_by, created_at, leads(full_name)").order("created_at", { ascending: false }).limit(8)) as any[] });
+  const team = useRpc<any[]>(["team", "performance", r.args], "crm_team_performance", r.args, admin);
+  return (
+    <div className="space-y-5">
+      <PageHeader title={admin ? "Admissions Dashboard" : "My Dashboard"} description={`Admissions 2027 · ${r.label}${admin ? "" : " · your assigned leads"}`} actions={r.ui} />
+      <QueryBoundary q={stats} h="h-28">
+        <StatGrid>
+          <Stat label={admin ? "Total unique leads" : "My leads"} value={num(s.total_unique)} sub={admin ? `${num(s.total_enquiries)} enquiries · ${num(s.duplicate_enquiries)} repeat` : undefined} href={`${L}${admin ? "" : ""}`} />
+          <Stat label="New today" value={num(s.new_today)} href={`${L}?view=new-today`} tone="orange" />
+          {admin && <Stat label="Unassigned" value={num(s.unassigned)} href="/admin/leads/unassigned" tone={s.unassigned ? "red" : undefined} />}
+          {admin && <Stat label="Assigned" value={num(s.assigned)} sub="in this period" href={`${L}?milestone=assigned`} />}
+          <Stat label="Not yet contacted" value={num(s.uncontacted)} href={`${L}?view=not-contacted`} tone={s.uncontacted ? "orange" : undefined} />
+          <Stat label="Contacted" value={num(s.contacted)} sub={pct(s.contacted, s.total_unique)} href={`${L}?milestone=contacted`} />
+          <Stat label="Interested" value={num(s.interested)} sub={`${num(s.current_interested)} currently`} href={`${L}?milestone=interested`} />
+          <Stat label="Qualified" value={num(s.qualified)} sub={`${num(s.current_qualified)} currently`} href={`${L}?milestone=qualified`} />
+          <Stat label="Follow-ups due today" value={num(s.followups_today)} href={`${base(admin)}/follow-ups`} tone="orange" />
+          <Stat label="Overdue follow-ups" value={num(s.overdue)} href={`${base(admin)}/follow-ups`} tone={s.overdue ? "red" : undefined} />
+          <Stat label="Applications" value={num(s.applications)} sub={`${num(s.all_applications)} all-time`} href={`${L}?milestone=applications`} />
+          <Stat label="Confirmed admissions" value={num(s.confirmed)} sub={`${pct(s.confirmed, s.total_unique)} of leads`} href={`${L}?milestone=confirmed`} tone="green" />
+          <Stat label="Closed" value={num(s.closed)} href={`${L}?milestone=closed`} />
+          {admin && <Stat label="Needs review" value={num(s.needs_review)} sub="possible duplicates / incomplete" href="/admin/leads/duplicates" tone={s.needs_review ? "orange" : undefined} />}
+        </StatGrid>
+      </QueryBoundary>
+      <div className="grid gap-4 xl:grid-cols-3">
+        <div className="xl:col-span-2"><Section title="New leads over time" subtitle="Unique students created each day (IST)"><QueryBoundary q={charts} h="h-60"><TrendChart data={charts.data?.trend ?? []} /></QueryBoundary></Section></div>
+        <Section title="Leads by source" subtitle="Original acquisition source"><QueryBoundary q={charts} h="h-60"><SourceDonut data={charts.data?.by_source ?? []} /></QueryBoundary></Section>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Section title="Conversion funnel" subtitle="Students who have ever reached each stage"><QueryBoundary q={charts}><FunnelViz data={charts.data?.funnel ?? []} /></QueryBoundary></Section>
+        <Section title="Programmes"><QueryBoundary q={charts}><BarList data={charts.data?.courses ?? []} /></QueryBoundary></Section>
+        <Section title="States"><QueryBoundary q={charts}><BarList data={charts.data?.states ?? []} color="#C92026" /></QueryBoundary></Section>
+      </div>
+      {admin && <Section title="Counsellor performance" subtitle={r.label} action={<Link href="/admin/team-performance" className="text-xs font-semibold text-brand-orange">Full report →</Link>}>
+        <QueryBoundary q={team}>{!team.data?.length ? <EmptyState title="No counsellors yet" description="Create counsellor accounts on the Counsellors page." /> : <div className="overflow-x-auto"><table className="w-full min-w-[40rem] text-sm"><thead className="text-left text-[11px] uppercase text-app-muted"><tr>{["Counsellor", "Assigned", "Attempted", "Connected", "Interested", "Qualified", "Applications", "Admissions", "Overdue"].map((h) => <th key={h} className="px-2 py-2 font-semibold">{h}</th>)}</tr></thead><tbody className="divide-y divide-app-border">{team.data.map((t: any) => <tr key={t.id}><td className="px-2 py-2 font-semibold">{t.full_name}</td><td className="px-2">{t.leads_assigned}</td><td className="px-2">{t.leads_attempted}</td><td className="px-2">{t.successful_connections}</td><td className="px-2">{t.interested_students}</td><td className="px-2">{t.qualified_students}</td><td className="px-2">{t.applications}</td><td className="px-2 font-semibold text-success">{t.confirmed_admissions}</td><td className={`px-2 ${t.overdue_followups ? "font-semibold text-danger" : ""}`}>{t.overdue_followups}</td></tr>)}</tbody></table></div>}</QueryBoundary></Section>}
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Section title="Recent leads" action={<Link href={L} className="text-xs font-semibold text-brand-orange">View all →</Link>}>
+          <QueryBoundary q={recent}>{!recent.data?.length ? <p className="py-6 text-center text-sm text-app-muted">No leads yet.</p> : <ul className="divide-y divide-app-border">{recent.data.map((l) => <li key={l.id}><Link href={`${L}/${l.id}`} className="flex items-center justify-between gap-2 py-2 hover:text-brand-orange"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{l.full_name}</span><span className="block truncate text-xs text-app-muted">{l.programme ?? "—"} · {relativeTime(l.created_at)}</span></span><SourceBadge source={l.acquisition_source!} platform={l.acquisition_platform} /></Link></li>)}</ul>}</QueryBoundary>
+        </Section>
+        <Section title="Next follow-ups" action={<Link href={`${base(admin)}/follow-ups`} className="text-xs font-semibold text-brand-orange">All →</Link>}>
+          <QueryBoundary q={due}>{!due.data?.length ? <p className="py-6 text-center text-sm text-app-muted">Nothing scheduled.</p> : <ul className="divide-y divide-app-border">{due.data.map((f) => <li key={f.id}><Link href={`${L}/${f.lead_id}`} className="flex items-center justify-between gap-2 py-2"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{f.leads?.full_name}</span><span className="text-xs text-app-muted">{(FOLLOW_UP_TYPE_MAP as any)[f.type]}</span></span><span className={`shrink-0 text-xs ${new Date(f.scheduled_at) < new Date() ? "font-semibold text-danger" : "text-app-muted"}`}>{fmtDateTime(f.scheduled_at)}</span></Link></li>)}</ul>}</QueryBoundary>
+        </Section>
+        <Section title="Recent status changes">
+          <QueryBoundary q={changes}>{!changes.data?.length ? <p className="py-6 text-center text-sm text-app-muted">No changes yet.</p> : <ul className="divide-y divide-app-border">{changes.data.map((c) => <li key={c.id}><Link href={`${L}/${c.lead_id}`} className="flex items-center justify-between gap-2 py-2"><span className="min-w-0"><span className="block truncate text-sm font-semibold">{c.leads?.full_name}</span><span className="text-xs text-app-muted">{nameOf(dir, c.changed_by) ?? "System"} · {relativeTime(c.created_at)}</span></span><span className="shrink-0 text-xs font-semibold">{STAGE_MAP[c.new_stage as keyof typeof STAGE_MAP]?.label}</span></Link></li>)}</ul>}</QueryBoundary>
+        </Section>
+      </div>
+    </div>
+  );
+}
