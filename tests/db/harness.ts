@@ -9,15 +9,14 @@ const MIGRATIONS = path.resolve(__dirname, "../../supabase/migrations");
 const SUPABASE_STUBS = `
 create schema if not exists extensions;
 create schema if not exists auth;
-create table if not exists auth.users (id uuid primary key, email text);
+create table if not exists auth.users (id uuid primary key, email text, last_sign_in_at timestamptz);
 create or replace function auth.uid() returns uuid language sql stable as $$
   select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', ''))::uuid $$;
 do $$ begin
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 exception when duplicate_object then null; end $$;
 grant usage on schema public, auth, extensions to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+-- No default privileges on tables/sequences either: every grant must come from the migrations (as on a hardened Supabase project).
 -- NOTE: no default EXECUTE grants on functions: production grants them only through the migrations, so tests must not mask missing grants.
 create publication supabase_realtime;
 `;

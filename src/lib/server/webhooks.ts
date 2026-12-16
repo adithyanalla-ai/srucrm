@@ -58,5 +58,9 @@ export async function integrationNotice(provider: Provider, status: "NOT_CONFIGU
   await db.from("integration_settings").update({ status, last_error: msg, last_error_at: new Date().toISOString() }).eq("provider", provider);
   const { data: admins } = await db.from("user_profiles").select("id").eq("role", "ADMIN").eq("is_active", true);
   const day = new Date().toISOString().slice(0, 10);
-  for (const a of admins ?? []) await db.from("notifications").upsert({ user_id: a.id, kind: "INTEGRATION_ERROR", title: `${provider.replace("_", " ")} integration needs attention`, body: msg.slice(0, 200), link: "/admin/integrations", dedupe_key: `integ:${provider}:${day}` }, { onConflict: "user_id,dedupe_key", ignoreDuplicates: true });
+  // Plain insert: ON CONFLICT (user_id, dedupe_key) cannot target the PARTIAL unique index (42P10). A repeat on the same day is a 23505 we ignore.
+  for (const a of admins ?? []) {
+    const r = await db.from("notifications").insert({ user_id: a.id, kind: "INTEGRATION_ERROR", title: `${provider.replace("_", " ")} integration needs attention`, body: msg.slice(0, 200), link: "/admin/integrations", dedupe_key: `integ:${provider}:${day}` });
+    if (r.error && r.error.code !== "23505") console.error("[integration] notification failed", r.error.code);
+  }
 }

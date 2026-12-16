@@ -46,6 +46,7 @@ Dashboard → **Authentication → Sign In / Providers → Email**: keep Email o
 | 7 | `0007_supabase_cron.sql` | `cron_job_runs`, `crm_cron_run`, `crm_cron_call`, the 3 scheduled jobs (needs pg_cron/pg_net on, and Vault secrets from Part 4 to *run* the HTTP job) |
 | 8 | `0008_fix_function_permissions.sql` | Grants dashboards/analytics RPCs to signed-in users (admin-only ones keep their admin check). Safe if you already ran the four manual `GRANT`s |
 | 9 | `0009_cron_auth_hardening.sql` | Hardened cron HTTP call (cleans pasted secrets), `crm_cron_diagnose()`, atomic webhook-retry claim |
+| 10 | `0010_fix_counsellor_provisioning.sql` | Table privileges for the server's secret key (counsellor creation, webhook log, cron log) and orphan-login healing |
 
 `0007` is safe to re-run. If it prints "pg_cron is not enabled", enable the extension (step 1) and run `0007` again.
 Check: `select count(*) from public.user_profiles;` runs without error (returns 0 on a new project).
@@ -108,3 +109,5 @@ Sign in as admin → create a manual lead → assign it to a counsellor. In a se
 | `status_code` 404 / no response | `crm_app_url` wrong, or the deployment doesn't include `/api/cron/webhook-retries` yet. |
 | Login works but no menu / redirect loop | The user has no `user_profiles` row (Part 5 step 2) or `is_active` is false. |
 | Invite emails not arriving | Check Authentication → URL Configuration and email rate limits, or create counsellors "with password". |
+
+| Creating a counsellor says "database permissions are incomplete" | Run `0010_fix_counsellor_provisioning.sql`. The message ends with a `ref xxxxxxxx`; search Vercel logs for it (`counsellor_provisioning`) to see the failing stage and error code. |
