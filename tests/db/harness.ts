@@ -11,14 +11,14 @@ create schema if not exists extensions;
 create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key, email text);
 create or replace function auth.uid() returns uuid language sql stable as $$
-  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''), nullif(current_setting('request.jwt.claims', true)::jsonb ->> 'sub', ''))::uuid $$;
 do $$ begin
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
 exception when duplicate_object then null; end $$;
 grant usage on schema public, auth, extensions to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+-- NOTE: no default EXECUTE grants on functions: production grants them only through the migrations, so tests must not mask missing grants.
 create publication supabase_realtime;
 `;
 
@@ -29,6 +29,8 @@ export interface TestDb {
   as: <T>(userId: string, fn: (c: Client) => Promise<T>) => Promise<T>;
   /** Run SQL as the service role (server adapters). */
   service: <T>(fn: (c: Client) => Promise<T>) => Promise<T>;
+  /** Run SQL as the unauthenticated `anon` role. */
+  anon: <T>(fn: (c: Client) => Promise<T>) => Promise<T>;
   newClient: () => Promise<Client>;
   port: number;
 }
@@ -62,6 +64,9 @@ export async function startDb(): Promise<TestDb> {
     try {
       await c.query("begin");
       await c.query(`set local role ${role}`);
+      // Same GUCs PostgREST sets for a verified JWT.
+      const claims = sub ? { sub, role, aud: "authenticated" } : { role };
+      await c.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
       if (sub) await c.query("select set_config('request.jwt.claim.sub', $1, true)", [sub]);
       const r = await fn(c);
       await c.query("commit");
@@ -78,6 +83,7 @@ export async function startDb(): Promise<TestDb> {
     port,
     as: (u, fn) => scoped("authenticated", u, fn),
     service: (fn) => scoped("service_role", null, fn),
+    anon: (fn) => scoped("anon", null, fn),
     newClient: mk,
     stop: async () => {
       await admin.end();

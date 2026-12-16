@@ -44,6 +44,8 @@ Dashboard → **Authentication → Sign In / Providers → Email**: keep Email o
 | 5 | `0005_analytics.sql` | Dashboard and campaign analytics functions |
 | 6 | `0006_reminders_and_lockdown.sql` | Reminder function, function privilege lockdown |
 | 7 | `0007_supabase_cron.sql` | `cron_job_runs`, `crm_cron_run`, `crm_cron_call`, the 3 scheduled jobs (needs pg_cron/pg_net on, and Vault secrets from Part 4 to *run* the HTTP job) |
+| 8 | `0008_fix_function_permissions.sql` | Grants dashboards/analytics RPCs to signed-in users (admin-only ones keep their admin check). Safe if you already ran the four manual `GRANT`s |
+| 9 | `0009_cron_auth_hardening.sql` | Hardened cron HTTP call (cleans pasted secrets), `crm_cron_diagnose()`, atomic webhook-retry claim |
 
 `0007` is safe to re-run. If it prints "pg_cron is not enabled", enable the extension (step 1) and run `0007` again.
 Check: `select count(*) from public.user_profiles;` runs without error (returns 0 on a new project).
@@ -81,6 +83,16 @@ select job, status, started_at, error from public.cron_job_runs order by id desc
 select id, status_code, error_msg, created from net._http_response order by created desc limit 5;
 ```
 Expect `reminders:upcoming` / `reminders:overdue` rows with `OK`, `webhook-retries` rows `ENQUEUED`, then `webhook-retries:run` `OK`, and `status_code = 200`.
+
+## Part 6b — Prove the cron call works (expect HTTP 200)
+```sql
+select public.crm_cron_call('webhook-retries', '/api/cron/webhook-retries');   -- returns a request id
+-- wait ~10 seconds, then:
+select id, status_code, left(content, 120) as body from net._http_response order by id desc limit 3;
+```
+Expect `status_code = 200` and a body like `{"ok":true,"retried":0,"recovered":0,"failed":0}`.
+If it is **401**, the body tells you why: `secret_mismatch` (values differ), `missing_header`, `malformed_header`; **503** `not_configured` means `CRON_SECRET` / `SUPABASE_SERVICE_ROLE_KEY` is missing in Vercel.
+For a mismatch run `select jsonb_pretty(public.crm_cron_diagnose());` and compare `crm_cron_secret.fingerprint` with `expected_fp` in the Vercel log line `cron_auth_failed` (Vercel → project → Logs): equal means same secret; different means Vercel's `CRON_SECRET` is not the value stored in Vault (check the variable is set for **Production** and that the deployment is newer than the change). Fingerprints are 8 characters of a one-way hash, not the secret.
 
 ## Part 7 — Real-time test
 Sign in as admin → create a manual lead → assign it to a counsellor. In a second browser (counsellor login) the lead appears without refreshing; change its status and the admin dashboard updates live.

@@ -7,20 +7,19 @@ import { ingestLead, websiteToIngest, type WebsiteSubmission } from "@/lib/serve
 import { websiteLeadSchema } from "@/lib/schemas";
 
 const BATCH = 50;
-const CLAIM_MS = 10 * 60_000; // a claimed event is not picked up by an overlapping run for 10 minutes
 
 /**
  * Retries FAILED webhook events whose back-off has elapsed (attempt cap + back-off live in finishEvent: 8 attempts).
- * Each event is claimed atomically (conditional update of next_retry_at) so overlapping runs never process one event twice;
- * processing is idempotent on the provider event id, so duplicate leads cannot be created.
+ * Events are claimed atomically in the database (`crm_claim_failed_webhooks`: FOR UPDATE SKIP LOCKED + a 10-minute lease), so
+ * overlapping runs never process one event twice; processing is idempotent on the provider event id, so duplicate leads cannot be created.
  */
 export async function retryFailedWebhooks() {
   const db = supabaseAdmin();
-  const { data: due } = await db.from("webhook_events").select("id, provider, payload, attempts, next_retry_at").eq("status", "FAILED").lte("next_retry_at", new Date().toISOString()).order("received_at").limit(BATCH);
+  const claimed = await db.rpc("crm_claim_failed_webhooks", { p_limit: BATCH });
+  if (claimed.error) throw new Error(`claim failed: ${claimed.error.message}`);
+  const due = (claimed.data ?? []) as { id: string; provider: string; payload: unknown; attempts: number }[];
   let retried = 0, recovered = 0, failed = 0;
-  for (const ev of due ?? []) {
-    const claim = await db.from("webhook_events").update({ next_retry_at: new Date(Date.now() + CLAIM_MS).toISOString() }).eq("id", ev.id).eq("status", "FAILED").eq("next_retry_at", ev.next_retry_at).select("id");
-    if (!claim.data?.length) continue; // claimed by another run
+  for (const ev of due) {
     retried++;
     try {
       let leadId: string | null = null;
