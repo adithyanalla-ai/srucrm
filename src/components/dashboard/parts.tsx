@@ -22,6 +22,9 @@ export function useRange(initial: RangeKey = "30d") {
   return { ...r, key, scope, ui, args: { p_from: r.from, p_to: r.to, p_scope: scope } };
 }
 
+/** Maps the dashboard scope to the leads.is_synthetic filter value (null = no filter). */
+export const scopeFlag = (scope: string): boolean | null => (scope === "TEST" ? true : scope === "ALL" ? null : false);
+
 export function Stat({ label, value, sub, href, tone }: { label: string; value: React.ReactNode; sub?: string; href?: string; tone?: "red" | "orange" | "green" }) {
   const body = <><p className="text-[11px] font-semibold uppercase tracking-wide text-app-muted">{label}</p><p className={cn("mt-1 text-2xl font-extrabold tabular-nums", tone === "red" && "text-danger", tone === "orange" && "text-brand-orange", tone === "green" && "text-success")}>{value}</p>{sub && <p className="mt-0.5 text-xs text-app-muted">{sub}</p>}</>;
   return href ? <Link href={href} className="block rounded-xl border border-app-border bg-white p-4 shadow-card transition hover:border-brand-orange hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-orange">{body}</Link> : <div className="rounded-xl border border-app-border bg-white p-4 shadow-card">{body}</div>;

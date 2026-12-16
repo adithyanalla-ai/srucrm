@@ -5,7 +5,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { unwrap, useDirectory, nameOf, useRpc } from "@/hooks/useData";
 import { PageHeader, EmptyState } from "@/components/ui/primitives";
 import { SourceBadge } from "@/components/ui/badges";
-import { BarList, FunnelViz, QueryBoundary, Section, SourceDonut, Stat, StatGrid, TrendChart, useCharts, useRange, useStats } from "./parts";
+import { BarList, FunnelViz, QueryBoundary, Section, SourceDonut, Stat, StatGrid, TrendChart, scopeFlag, useCharts, useRange, useStats } from "./parts";
 import { fmtDateTime, num, pct, relativeTime } from "@/lib/utils";
 import type { Lead } from "@/lib/types";
 import { FOLLOW_UP_TYPE_MAP, STAGE_MAP } from "@/lib/constants";
@@ -14,9 +14,10 @@ const base = (a: boolean) => (a ? "/admin" : "/counsellor");
 export function DashboardView({ role }: { role: "ADMIN" | "COUNSELLOR" }) {
   const admin = role === "ADMIN"; const r = useRange("30d"); const stats = useStats(r.args); const charts = useCharts(r.args); const { data: dir } = useDirectory();
   const L = `${base(admin)}/leads`; const s = stats.data ?? {};
-  const recent = useQuery({ queryKey: ["leads", "recent"], queryFn: async () => unwrap(await supabaseBrowser().from("leads").select("id, full_name, programme, state, stage, acquisition_source, acquisition_platform, assigned_to, created_at").is("deleted_at", null).order("created_at", { ascending: false }).limit(8)) as Partial<Lead>[] });
-  const due = useQuery({ queryKey: ["follow-ups", "due-soon"], queryFn: async () => unwrap(await supabaseBrowser().from("follow_ups").select("id, type, scheduled_at, lead_id, leads(full_name)").eq("status", "PENDING").order("scheduled_at").limit(8)) as any[] });
-  const changes = useQuery({ queryKey: ["recent-status"], queryFn: async () => unwrap(await supabaseBrowser().from("lead_status_history").select("id, lead_id, new_stage, previous_stage, changed_by, created_at, leads(full_name)").order("created_at", { ascending: false }).limit(8)) as any[] });
+  const flag = scopeFlag(r.scope); // PRODUCTION → false, TEST → true, ALL → no filter: the lists must follow the same scope as the KPIs
+  const recent = useQuery({ queryKey: ["leads", "recent", r.scope], queryFn: async () => { let q = supabaseBrowser().from("leads").select("id, full_name, programme, state, stage, acquisition_source, acquisition_platform, assigned_to, created_at, is_synthetic").is("deleted_at", null); if (flag !== null) q = q.eq("is_synthetic", flag); return unwrap(await q.order("created_at", { ascending: false }).limit(8)) as Partial<Lead>[]; } });
+  const due = useQuery({ queryKey: ["follow-ups", "due-soon", r.scope], queryFn: async () => { let q = supabaseBrowser().from("follow_ups").select("id, type, scheduled_at, lead_id, leads!inner(full_name, is_synthetic)").eq("status", "PENDING"); if (flag !== null) q = q.eq("leads.is_synthetic", flag); return unwrap(await q.order("scheduled_at").limit(8)) as any[]; } });
+  const changes = useQuery({ queryKey: ["recent-status", r.scope], queryFn: async () => { let q = supabaseBrowser().from("lead_status_history").select("id, lead_id, new_stage, previous_stage, changed_by, created_at, leads!inner(full_name, is_synthetic)"); if (flag !== null) q = q.eq("leads.is_synthetic", flag); return unwrap(await q.order("created_at", { ascending: false }).limit(8)) as any[]; } });
   const team = useRpc<any[]>(["team", "performance", r.args], "crm_team_performance", r.args, admin);
   return (
     <div className="space-y-5">

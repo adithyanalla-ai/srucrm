@@ -32,9 +32,14 @@ export function DataManagementView() {
     catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   const a = audit.data;
+  const compat = useQuery({ queryKey: ["db-compat"], queryFn: () => api<{ ok: boolean; required_migration: string; missing: { kind: string; name: string; problem: string; expected_arguments?: string }[] }>("/api/admin/db-compat", "GET"), staleTime: 60_000 });
   return (
     <div className="space-y-4">
       <PageHeader title="Data Management" description="Administrators only. Remove fictional test leads safely, mark a batch as test data, and audit lead assignment." actions={<Link href="/admin/settings" className="text-sm font-semibold text-brand-orange hover:underline">← Settings</Link>} />
+      <Card className={`space-y-2 p-4 ${compat.data && !compat.data.ok ? "border-danger" : ""}`}>
+        <h3 className="font-bold">Database compatibility</h3>
+        {compat.isLoading ? <Skeleton className="h-10" /> : compat.error ? <p className="text-sm text-danger" role="alert">The compatibility check could not run.</p> : compat.data?.ok ? <p className="text-sm text-success">All database functions, arguments, columns and permissions required by this version are present.</p> : <div role="alert" className="text-sm"><p className="font-semibold text-danger">A required database update has not been applied. Run <code>supabase/migrations/{compat.data?.required_migration}</code> in the Supabase SQL Editor, then reload this page.</p><ul className="mt-2 list-disc pl-5 text-app-muted">{compat.data?.missing.map((m, i) => <li key={i}><code>{m.name}</code> — {m.problem}</li>)}</ul></div>}
+      </Card>
       <Card className="space-y-4 p-4">
         <h3 className="flex items-center gap-2 font-bold"><FlaskConical className="h-4 w-4 text-brand-orange" />Test data cleanup</h3>
         <p className="text-sm text-app-muted">Pick the import batch that contains your fictional students. A lead is only eligible when it came from that batch <b>and</b> its name starts with TEST <b>and</b> it carries a “TEST DATA — DO NOT CONTACT” remark <b>and</b> its e-mail is empty or on example.com/.org/.net. A name alone is never enough. Leads with a verified admission, a genuine enquiry or an inbound WhatsApp message are excluded and listed for manual review.</p>

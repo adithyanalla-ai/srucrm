@@ -34,11 +34,12 @@ export interface TestDb {
   port: number;
 }
 
-export async function startDb(): Promise<TestDb> {
+/** upTo: apply only migrations whose file name sorts <= this prefix (e.g. "0011") to reproduce an older production database. */
+export async function startDb(opts: { upTo?: string } = {}): Promise<TestDb> {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), "sru-pg-"));
   fs.chmodSync(parent, 0o777); // Postgres refuses to run as root; embedded-postgres drops to the "postgres" user when needed
   const dir = path.join(parent, "data");
-  const port = 54000 + Math.floor(Math.random() * 900);
+  const port = 20000 + Math.floor(Math.random() * 19000);
   const pg = new EmbeddedPostgres({ databaseDir: dir, user: "postgres", password: "pw", port, persistent: false, onLog: () => {}, onError: () => {} });
   await pg.initialise();
   await pg.start();
@@ -50,7 +51,7 @@ export async function startDb(): Promise<TestDb> {
   };
   const admin = await mk();
   await admin.query(SUPABASE_STUBS);
-  const files = fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort();
+  const files = fs.readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql") && (!opts.upTo || f.slice(0, opts.upTo.length) <= opts.upTo)).sort();
   for (const f of files) {
     try {
       await admin.query(fs.readFileSync(path.join(MIGRATIONS, f), "utf8"));
@@ -99,4 +100,11 @@ export async function createUser(db: TestDb, name: string, role: "ADMIN" | "COUN
     id, name, `${name.toLowerCase().replace(/\W+/g, ".")}@sru.test`, role, extra.capacity ?? 50,
   ]);
   return id;
+}
+
+/** Applies one migration file by prefix (e.g. "0013") to an existing test database, exactly as the Supabase SQL Editor would (one script). */
+export async function applyMigration(db: TestDb, prefix: string) {
+  const f = fs.readdirSync(MIGRATIONS).find((n) => n.startsWith(prefix) && n.endsWith(".sql"));
+  if (!f) throw new Error(`no migration ${prefix}`);
+  await db.admin.query(fs.readFileSync(path.join(MIGRATIONS, f), "utf8"));
 }

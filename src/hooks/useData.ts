@@ -4,9 +4,21 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import type { DirectoryUser } from "@/lib/types";
 
 /** Postgres/PostgREST errors are plain objects — surface them as real Errors so React Query and the UI can show them. */
-export function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
+export function unwrap<T>(res: { data: T | null; error: { message: string; code?: string } | null }): T {
+  if (res.error) throw new Error(describeDbError(res.error));
   return res.data as T;
+}
+
+/**
+ * A missing database function/column means the deployed app is newer than the database. Say so plainly (never show zeros) and name the
+ * migration to apply. Only the function name is echoed: no argument values, ids or student data are ever part of these messages.
+ */
+export function describeDbError(e: { message: string; code?: string }): string {
+  const fn = /function (?:public\.)?([a-z_0-9]+)\(/i.exec(e.message)?.[1];
+  const missingFn = e.code === "PGRST202" || /Could not find the function|schema cache/i.test(e.message);
+  if (missingFn) return `Database update required: this page needs the database function ${fn ?? "(unknown)"} which is missing or has a different signature. An administrator must apply supabase/migrations/0013_fix_scoped_dashboard_functions.sql in the Supabase SQL Editor (Settings → Data Management shows a compatibility report). No data was changed.`;
+  if (/column .* does not exist|relation .* does not exist/i.test(e.message) && e.code !== "PGRST116") return "Database update required: a table or column this page needs is missing. An administrator must apply the latest migration (0013_fix_scoped_dashboard_functions.sql). No data was changed.";
+  return e.message;
 }
 
 export function useDirectory() {
