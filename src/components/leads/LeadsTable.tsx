@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Phone, MessageCircle, Plus, Search, SlidersHorizontal, UserPlus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Phone, MessageCircle, Plus, Search, SlidersHorizontal, Upload, UserPlus, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useDirectory, nameOf } from "@/hooks/useData";
 import { applyLeadFilters, filtersFromParams, paramsFromFilters, SORTABLE, SYSTEM_VIEWS, type LeadFilters } from "@/lib/leadQuery";
@@ -84,6 +84,7 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
           </form>
           <Button onClick={() => setShowFilters((s) => !s)} aria-expanded={showFilters}><SlidersHorizontal className="h-4 w-4" />Filters{active.length ? ` (${active.length})` : ""}</Button>
           {admin && <Button variant="primary" onClick={() => setManual(true)}><Plus className="h-4 w-4" />Add lead</Button>}
+          {admin && <Link href="/admin/import-export" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand-orange/40 bg-orange-50 px-3 text-sm font-semibold text-brand-orange hover:bg-orange-100"><Upload className="h-4 w-4" />Import leads</Link>}
           {admin && <a href={exportHref} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-app-border bg-white px-3 text-sm font-semibold hover:bg-slate-50"><Download className="h-4 w-4" />Export</a>}
         </div>
         {showFilters && (

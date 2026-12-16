@@ -1,11 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, AlertTriangle, Plug, XCircle, Lock } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { unwrap, useDirectory, nameOf, useRpc } from "@/hooks/useData";
-import { api, useInvalidateCrm, useUpdateLead } from "@/hooks/useLeadActions";
+import { api, useUpdateLead } from "@/hooks/useLeadActions";
 import { useToast } from "@/components/ui/toast";
 import { Badge, PriorityBadge } from "@/components/ui/badges";
 import { Button, Card, EmptyState, Field, Input, PageHeader, Select, Skeleton } from "@/components/ui/primitives";
@@ -13,7 +13,7 @@ import { ClosureDialog, VerifyAdmissionDialog } from "@/components/leads/Dialogs
 import { BarList, FunnelViz, QueryBoundary, Section, SourceDonut, Stat, StatGrid, TrendChart, useCharts, useRange, useStats } from "@/components/dashboard/parts";
 import { ANALYTICS_SOURCE_LABELS, PIPELINE_COLUMNS, STAGE_MAP, type Stage } from "@/lib/constants";
 import { cn, fmtDateTimeY, money, num, pct, relativeTime } from "@/lib/utils";
-import { normaliseIndianMobile } from "@/lib/phone";
+import { ImportWizard } from "@/components/import/ImportWizard";
 
 /* ───────── Kanban pipeline ───────── */
 export function PipelineView({ role }: { role: "ADMIN" | "COUNSELLOR" }) {
@@ -115,44 +115,11 @@ export function IntegrationsView() {
 }
 
 /* ───────── Import / export ───────── */
-const FIELDS = [["full_name", "Name"], ["mobile", "Mobile"], ["email", "Email"], ["alternate_mobile", "Alternate mobile"], ["state", "State"], ["district", "District"], ["qualification", "Qualification"], ["stream", "Stream"], ["programme", "Programme"], ["preferred_language", "Language"], ["campaign_name", "Campaign"]] as const;
-const GUESS: Record<string, RegExp> = { full_name: /^(full.?name|student.?name|name)$/i, mobile: /(mobile|phone|contact|whatsapp)/i, email: /e.?mail/i, alternate_mobile: /(alt|alternate|parent)/i, state: /^state/i, district: /(district|city)/i, qualification: /(qualif|class|grade)/i, stream: /stream/i, programme: /(programme|program|course)/i, preferred_language: /lang/i, campaign_name: /campaign/i };
 export function ImportExportView() {
-  const [rows, setRows] = useState<Record<string, string>[]>([]); const [headers, setHeaders] = useState<string[]>([]); const [map, setMap] = useState<Record<string, string>>({}); const [fileName, setFileName] = useState(""); const [consent, setConsent] = useState(false); const [label, setLabel] = useState(""); const [campaign, setCampaign] = useState(""); const [busy, setBusy] = useState(false); const [result, setResult] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const inv = useInvalidateCrm(); const ref = useRef<HTMLInputElement>(null);
-  const load = async (f: File) => {
-    setErr(null); setResult(null);
-    if (f.size > 5_000_000) return setErr("File is larger than 5 MB. Split it into smaller files.");
-    try {
-      let data: Record<string, string>[];
-      if (/\.csv$/i.test(f.name)) { const Papa = (await import("papaparse")).default; const res = Papa.parse<Record<string, string>>(await f.text(), { header: true, skipEmptyLines: "greedy" }); data = res.data; }
-      else if (/\.xlsx?$/i.test(f.name)) { const X = await import("xlsx"); const wb = X.read(await f.arrayBuffer(), { type: "array" }); data = X.utils.sheet_to_json<Record<string, string>>(wb.Sheets[wb.SheetNames[0]], { defval: "", raw: false }); }
-      else return setErr("Upload a .csv, .xlsx or .xls file.");
-      if (!data.length) return setErr("The file has no data rows.");
-      if (data.length > 5000) return setErr("A file can hold at most 5,000 rows. Split it and import in parts.");
-      const hs = Object.keys(data[0]); setHeaders(hs); setRows(data); setFileName(f.name);
-      setMap(Object.fromEntries(FIELDS.map(([k]) => [k, hs.find((h) => GUESS[k].test(h) && !(k === "mobile" && GUESS.alternate_mobile.test(h))) ?? ""]).filter(([, v]) => v)));
-    } catch { setErr("This file could not be read. Check it is a valid spreadsheet."); }
-  };
-  const mapped = rows.map((r) => Object.fromEntries(FIELDS.map(([k]) => [k, map[k] ? String(r[map[k]] ?? "").trim() : ""])));
-  const valid = mapped.filter((m) => normaliseIndianMobile(m.mobile) || /^\S+@\S+\.\S+$/.test(m.email)).length;
-  const run = async () => { setBusy(true); setErr(null); try { const r = await api<any>("/api/import", "POST", { rows: mapped, file_name: fileName, source_label: label || undefined, campaign_name: campaign || undefined, consent_confirmed: true }); let failed_rows: any[] = []; if (r.failed > 0 && r.job_id) { const j = await supabaseBrowser().from("import_jobs").select("failed_rows").eq("id", r.job_id).maybeSingle(); failed_rows = (j.data?.failed_rows as any[]) ?? []; } setResult({ ...r, failed_rows }); inv(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
-  const failedCsv = () => { if (!result?.failed_rows?.length) return; const csv = ["row,reason", ...result.failed_rows.map((f: any) => `${f.row + 1},"${String(f.error).replace(/"/g, '""')}"`)].join("\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "failed-rows.csv"; a.click(); };
   return (
-    <div className="space-y-4"><PageHeader title="Import & Export" description="Only import students who have agreed to be contacted by the university." />
-      <Card className="space-y-4 p-4"><h3 className="font-bold">Import leads</h3>
-        {err && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-danger">{err}</div>}
-        {!rows.length ? <><input ref={ref} type="file" accept=".csv,.xlsx,.xls" aria-label="Choose file" className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-orange-50 file:px-3 file:py-2 file:font-semibold file:text-brand-orange" onChange={(e) => e.target.files?.[0] && load(e.target.files[0])} /><p className="text-xs text-app-muted">CSV or Excel, up to 5,000 rows and 5 MB. The first row must be column headings.</p></> : !result ? <>
-          <p className="text-sm"><b>{fileName}</b> — {rows.length} rows, {valid} with a usable mobile or email.</p>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{FIELDS.map(([k, l]) => <Field key={k} label={l + (k === "full_name" ? " *" : "")}><Select value={map[k] ?? ""} onChange={(e) => setMap({ ...map, [k]: e.target.value })}><option value="">— not in file —</option>{headers.map((h) => <option key={h}>{h}</option>)}</Select></Field>)}</div>
-          <div className="grid gap-2 sm:grid-cols-2"><Field label="Source label (optional)"><Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Education fair, Jan 2027" /></Field><Field label="Campaign (optional)"><Input value={campaign} onChange={(e) => setCampaign(e.target.value)} /></Field></div>
-          <div className="overflow-x-auto rounded-lg border border-app-border"><table className="w-full text-xs"><thead className="bg-slate-50 text-left"><tr>{FIELDS.filter(([k]) => map[k]).map(([k, l]) => <th key={k} className="px-2 py-1.5">{l}</th>)}</tr></thead><tbody>{mapped.slice(0, 5).map((m, i) => <tr key={i} className="border-t border-app-border">{FIELDS.filter(([k]) => map[k]).map(([k]) => <td key={k} className="max-w-[10rem] truncate px-2 py-1">{(m as any)[k]}</td>)}</tr>)}</tbody></table><p className="border-t border-app-border px-2 py-1 text-[11px] text-app-muted">Preview of the first 5 rows. Duplicates are merged into existing leads, never duplicated.</p></div>
-          <label className="flex items-start gap-2 rounded-lg bg-slate-50 p-2.5 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#F58220]" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>I confirm these students have given permission to be contacted by Shri Rawatpura Sarkar University about admissions.</span></label>
-          <div className="flex gap-2"><Button onClick={() => { setRows([]); setMap({}); }}>Choose another file</Button><Button variant="primary" disabled={!consent || !map.full_name || !valid} loading={busy} onClick={run}>Import {valid} leads</Button></div></> : <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4"><Stat label="Created" value={result.created ?? 0} tone="green" /><Stat label="Merged into existing" value={result.merged ?? 0} /><Stat label="Failed" value={result.failed ?? 0} tone={result.failed ? "red" : undefined} /><Stat label="Rows" value={result.total ?? rows.length} /></div>
-          {result.failed_rows?.length > 0 && <div className="space-y-1.5"><p className="text-sm font-semibold text-danger">Rows that could not be imported</p><ul className="max-h-40 overflow-y-auto rounded-lg bg-red-50 p-2 text-xs">{result.failed_rows.slice(0, 50).map((f: any) => <li key={f.row}>Row {f.row + 1}: {f.error}</li>)}</ul><Button size="sm" onClick={failedCsv}>Download failed rows</Button></div>}
-          <Button onClick={() => { setRows([]); setResult(null); setConsent(false); }}>Import another file</Button></>}
-      </Card>
-      <Card className="space-y-2 p-4"><h3 className="font-bold">Export</h3><p className="text-sm text-app-muted">Exports are limited to administrators and recorded in the audit log. Use the Export button on All Leads to export a filtered list.</p><a href="/api/export/leads" className="inline-flex h-9 items-center rounded-lg border border-app-border px-4 text-sm font-semibold hover:bg-slate-50">Export all leads (CSV)</a></Card>
+    <div className="space-y-4"><PageHeader title="Import Leads" description="Bulk-import students from Excel or CSV in four steps. Importing records leads only; it never sends a message, e-mail or call." />
+      <ImportWizard />
+      <Card className="space-y-2 p-4"><h3 className="font-bold">Export</h3><p className="text-sm text-app-muted">Exports are limited to administrators and recorded in the audit log. Use the Export button on All Leads to download the current (filtered) list.</p></Card>
     </div>
   );
 }

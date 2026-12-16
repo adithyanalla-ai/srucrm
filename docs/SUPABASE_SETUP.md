@@ -47,6 +47,7 @@ Dashboard → **Authentication → Sign In / Providers → Email**: keep Email o
 | 8 | `0008_fix_function_permissions.sql` | Grants dashboards/analytics RPCs to signed-in users (admin-only ones keep their admin check). Safe if you already ran the four manual `GRANT`s |
 | 9 | `0009_cron_auth_hardening.sql` | Hardened cron HTTP call (cleans pasted secrets), `crm_cron_diagnose()`, atomic webhook-retry claim |
 | 10 | `0010_fix_counsellor_provisioning.sql` | Table privileges for the server's secret key (counsellor creation, webhook log, cron log) and orphan-login healing |
+| 11 | `0011_bulk_lead_import.sql` | Bulk Excel/CSV import: `import_batches` / `import_rows` staging (admin-only), additive lead columns (`profile`, `source_detail`, `import_batch_id`), the admin-only `crm_import_*` functions and a daily `sru-crm-import-retention` pg_cron cleanup. Additive and safe to re-run |
 
 `0007` is safe to re-run. If it prints "pg_cron is not enabled", enable the extension (step 1) and run `0007` again.
 Check: `select count(*) from public.user_profiles;` runs without error (returns 0 on a new project).
@@ -110,4 +111,12 @@ Sign in as admin → create a manual lead → assign it to a counsellor. In a se
 | Login works but no menu / redirect loop | The user has no `user_profiles` row (Part 5 step 2) or `is_active` is false. |
 | Invite emails not arriving | Check Authentication → URL Configuration and email rate limits, or create counsellors "with password". |
 
+| Import page says "function crm_import_create_batch … does not exist" or `import_batches` is missing | Run `0011_bulk_lead_import.sql` (Part 3, row 11). |
 | Creating a counsellor says "database permissions are incomplete" | Run `0010_fix_counsellor_provisioning.sql`. The message ends with a `ref xxxxxxxx`; search Vercel logs for it (`counsellor_provisioning`) to see the failing stage and error code. |
+
+## Bulk lead import (Excel / CSV)
+* Admin only: **All Leads → Import leads** (or **Import & Export**). History: **Lead Management → Import History**.
+* Limits: `.xlsx` or `.csv` (UTF-8), up to 4 MB (Vercel's request limit) and 10,000 data rows per file, 60 columns, 40 MB decompressed. Larger lists: split the file.
+* Imports run in small chunks (100 rows per request) driven by the open browser tab; they are resumable from Import History and idempotent (a replayed row never creates a second lead or enquiry). Nothing here uses Vercel Cron.
+* Staged rows are private (no client can read them). Student data in a row is cleared as soon as the row succeeds; invalid and failed rows are kept 30 days for correction, then scrubbed by the `sru-crm-import-retention` pg_cron job (`select * from cron.job where jobname = 'sru-crm-import-retention';`).
+* Importing never sends a WhatsApp message, e-mail or call, and is not consent to market: the file's **Consent Status** column is recorded per student.

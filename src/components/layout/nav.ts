@@ -13,6 +13,7 @@ export const ADMIN_NAV: NavGroup[] = [
     { label: "Lead Pipeline", href: "/admin/pipeline", icon: KanbanSquare },
     { label: "Follow-ups", href: "/admin/follow-ups", icon: ListChecks, count: "overdue", countTone: "red" },
     { label: "Duplicate Review", href: "/admin/leads/duplicates", icon: Copy, count: "duplicates", countTone: "orange" },
+    { label: "Import History", href: "/admin/import-history", icon: History },
   ] },
   { title: "Communication", items: [
     { label: "WhatsApp Inbox", href: "/admin/whatsapp", icon: MessageCircle, count: "unread_messages", countTone: "orange" },
