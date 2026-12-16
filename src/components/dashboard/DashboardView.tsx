@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { unwrap, useDirectory, nameOf, useRpc } from "@/hooks/useData";
+import { ManageImportsButton } from "@/components/import/ManageImports";
 import { PageHeader, EmptyState } from "@/components/ui/primitives";
 import { SourceBadge } from "@/components/ui/badges";
 import { BarList, FunnelViz, QueryBoundary, Section, SourceDonut, Stat, StatGrid, TrendChart, scopeFlag, useCharts, useRange, useStats } from "./parts";
@@ -21,7 +22,7 @@ export function DashboardView({ role }: { role: "ADMIN" | "COUNSELLOR" }) {
   const team = useRpc<any[]>(["team", "performance", r.args], "crm_team_performance", r.args, admin);
   return (
     <div className="space-y-5">
-      <PageHeader title={admin ? "Admissions Dashboard" : "My Dashboard"} description={`Admissions 2027 · ${r.label}${admin ? "" : " · your assigned leads"}`} actions={r.ui} />
+      <PageHeader title={admin ? "Admissions Dashboard" : "My Dashboard"} description={`Admissions 2027 · ${r.label}${admin ? "" : " · your assigned leads"}`} actions={<>{admin && <ManageImportsButton />}{r.ui}</>} />
       {r.scope !== "PRODUCTION" && <div role="status" className="rounded-lg border border-brand-orange/40 bg-orange-50 p-2.5 text-sm text-brand-charcoal">{r.scope === "TEST" ? "Showing TEST leads only. These are fictional records, excluded from production admissions figures." : "Showing production AND test leads together. Switch back to “Production leads” for real admissions figures."}</div>}
       <QueryBoundary q={stats} h="h-28">
         <h3 className="text-xs font-bold uppercase tracking-wide text-app-muted">Right now <span className="font-normal normal-case">· where {admin ? "the" : "your"} leads stand today (leads created in the selected period)</span></h3>

@@ -23,9 +23,10 @@ export function useRealtimeSync(userId: string): LiveState {
       clearTimeout(timers[group]);                                  // coalesce bursts (bulk assignment, imports)
       timers[group] = setTimeout(() => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] })), 250);
     };
-    const leadKeys = ["leads", "lead", "stats", "charts", "pipeline", "nav-counts", "team", "sources", "campaigns", "queue", "applications", "admissions", "performance"];
+    const leadKeys = ["leads", "lead", "stats", "charts", "pipeline", "nav-counts", "team", "sources", "campaigns", "queue", "applications", "admissions", "performance", "follow-ups", "recent-status", "recent-activity", "import-overview", "assignment-audit"];
     const channel = sb.channel(`crm-sync-${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "leads" }, () => bump("leads", leadKeys))
+      .on("postgres_changes", { event: "*", schema: "public", table: "import_batches" }, () => bump("ib", ["import-overview", "import-batches", "assignment-audit"]))
       .on("postgres_changes", { event: "*", schema: "public", table: "follow_ups" }, () => bump("fu", ["follow-ups", "lead", "stats", "nav-counts", "team", "queue", "calendar"]))
       .on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, () => bump("nt", ["notifications", "nav-counts"]))
       .on("postgres_changes", { event: "*", schema: "public", table: "whatsapp_messages" }, () => bump("wa", ["wa", "nav-counts", "queue"]))
