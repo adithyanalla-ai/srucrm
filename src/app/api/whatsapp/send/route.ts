@@ -20,6 +20,10 @@ export const POST = handler(async (req) => {
   if (!waConfigured()) throw new ApiError(503, "The WhatsApp Business API is not configured, so in-app replies are unavailable. Use “Open in WhatsApp” to message from the WhatsApp app instead.", "not_configured");
   const { data: conv } = await sb.from("whatsapp_conversations").select("id, wa_id, lead_id, last_inbound_at").eq("id", b.conversation_id).maybeSingle();
   if (!conv) throw new ApiError(404, "Conversation not found.");
+  if (conv.lead_id) {   // test leads must never receive real messages
+    const { data: l } = await sb.from("leads").select("is_synthetic").eq("id", conv.lead_id).maybeSingle();
+    if (l?.is_synthetic) throw new ApiError(422, "This is a test lead: outbound messages are disabled.", "test_lead");
+  }
   const inWindow = conv.last_inbound_at && Date.now() - new Date(conv.last_inbound_at).getTime() < 24 * 3_600_000;
   if (!b.template && !inWindow) throw new ApiError(422, "The 24-hour reply window has closed. Send an approved template message instead.", "window_closed");
   const db = supabaseAdmin();

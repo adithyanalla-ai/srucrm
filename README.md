@@ -33,7 +33,7 @@ Pipeline rules enforced in the database: unanswered/busy/switched-off calls neve
 > Step-by-step beginner guide with env-variable table, Vault, cron checks and troubleshooting: **[docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md)**.
 1. Create a Supabase project.
 2. **Authentication → Providers → Email**: keep Email enabled, **turn off "Allow new users to sign up"** (public registration must stay disabled), and set *Site URL* and redirect URLs to your CRM domain (`/auth/callback`).
-3. Apply the migrations **in order** (SQL editor, or `supabase db push`): `supabase/migrations/0001` … `0011` (`0008` fixes dashboard function permissions, `0009` hardens cron authentication, `0010` fixes counsellor provisioning, `0011` adds the bulk lead import). The first migration enables `pg_trgm` (name similarity). Migration `0007_supabase_cron.sql` schedules the recurring jobs (see **Supabase Cron** below).
+3. Apply the migrations **in order** (SQL editor, or `supabase db push`): `supabase/migrations/0001` … `0011` (`0008` fixes dashboard function permissions, `0009` hardens cron authentication, `0010` fixes counsellor provisioning, `0011` adds the bulk lead import, `0012` adds safe test-data management and capacity enforcement). The first migration enables `pg_trgm` (name similarity). Migration `0007_supabase_cron.sql` schedules the recurring jobs (see **Supabase Cron** below).
 4. Enable Realtime for the tables listed in `0002_rls.sql` (the migration adds them to the `supabase_realtime` publication).
 
 ### 2.2 Environment

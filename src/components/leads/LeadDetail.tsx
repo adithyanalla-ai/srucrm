@@ -43,7 +43,7 @@ export function LeadDetail({ id, role }: { id: string; role: "ADMIN" | "COUNSELL
       <header className="border-b border-app-border bg-white p-4 pr-12">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2"><h2 className="truncate text-lg font-bold">{lead.full_name}</h2><StageBadge stage={lead.stage} /><PriorityBadge priority={lead.priority} />{lead.needs_review && <Badge tone="warn">Needs review</Badge>}{lead.is_synthetic && <Badge tone="neutral">Synthetic</Badge>}</div>
+            <div className="flex flex-wrap items-center gap-2"><h2 className="truncate text-lg font-bold">{lead.full_name}</h2><StageBadge stage={lead.stage} /><PriorityBadge priority={lead.priority} />{lead.needs_review && <Badge tone="warn">Needs review</Badge>}{lead.is_synthetic && <Badge tone="neutral">TEST LEAD</Badge>}</div>
             <p className="mt-0.5 text-xs text-app-muted"><span className="font-mono">{lead.lead_code}</span> · {lead.programme ?? "Programme not set"} · {[lead.district, lead.state].filter(Boolean).join(", ") || "Location not set"} · Counsellor: {nameOf(dir, lead.assigned_to) ?? "Unassigned"}</p>
           </div>
           <div className="flex flex-wrap gap-2">

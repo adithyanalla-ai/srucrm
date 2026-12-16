@@ -21,6 +21,7 @@ const config = z.object({
   admission_year: z.number().int().min(2000).max(2100).default(2027),
   duplicate_mode: z.enum(["MATCH", "SKIP"]), assignment_mode: z.enum(["NONE", "SINGLE", "AUTO", "COLUMN"]),
   assign_to: z.string().uuid().nullish(), consent_confirmed: z.boolean(),
+  is_test: z.boolean().optional().default(false), override_capacity: z.boolean().optional().default(false),
 }).superRefine((v, c) => {
   const vals = Object.values(v.mapping).filter(Boolean);
   if (new Set(vals).size !== vals.length) c.addIssue({ code: "custom", message: "Each CRM field can be mapped to only one column", path: ["mapping"] });

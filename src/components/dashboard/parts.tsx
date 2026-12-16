@@ -9,15 +9,17 @@ import { SOURCE_COLORS, ANALYTICS_SOURCE_LABELS } from "@/lib/constants";
 import { cn, istYmd, num, pct } from "@/lib/utils";
 
 export function useRange(initial: RangeKey = "30d") {
-  const [key, setKey] = useState<RangeKey>(initial); const [from, setFrom] = useState(istYmd()); const [to, setTo] = useState(istYmd());
+  const [key, setKey] = useState<RangeKey>(initial); const [scope, setScope] = useState<"PRODUCTION" | "TEST" | "ALL">("PRODUCTION"); const [from, setFrom] = useState(istYmd()); const [to, setTo] = useState(istYmd());
   const r = resolveRange(key, { from, to });
   const ui = (
     <div className="flex flex-wrap items-center gap-2">
       <Select aria-label="Date range" className="h-9 w-48" value={key} onChange={(e) => setKey(e.target.value as RangeKey)}>{RANGE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>
+      <Select aria-label="Lead scope" className={cn("h-9 w-44", scope !== "PRODUCTION" && "border-brand-orange bg-orange-50 font-semibold")} value={scope} onChange={(e) => setScope(e.target.value as typeof scope)}>
+        <option value="PRODUCTION">Production leads</option><option value="TEST">Test leads only</option><option value="ALL">All leads (incl. test)</option></Select>
       {key === "custom" && <><Input aria-label="From date" type="date" className="h-9 w-40" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /><Input aria-label="To date" type="date" className="h-9 w-40" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></>}
     </div>
   );
-  return { ...r, key, ui, args: { p_from: r.from, p_to: r.to } };
+  return { ...r, key, scope, ui, args: { p_from: r.from, p_to: r.to, p_scope: scope } };
 }
 
 export function Stat({ label, value, sub, href, tone }: { label: string; value: React.ReactNode; sub?: string; href?: string; tone?: "red" | "orange" | "green" }) {
@@ -52,8 +54,8 @@ export function FunnelViz({ data }: { data: { stage: string; count: number }[] }
   return <ol className="space-y-2" aria-label="Conversion funnel">{data.map((d, i) => <li key={d.stage}><div className="flex items-baseline justify-between text-xs"><span className="font-semibold">{d.stage}</span><span className="tabular-nums text-app-muted">{num(d.count)}{i > 0 && data[i - 1].count > 0 ? ` · ${pct(d.count, data[i - 1].count)} of previous` : ""}</span></div><div className="mt-1 h-6 rounded bg-slate-100"><div className="h-6 rounded bg-gradient-to-r from-brand-orange to-brand-red transition-all" style={{ width: `${Math.max(2, (d.count / max) * 100)}%`, opacity: 1 - i * 0.1 }} /></div></li>)}</ol>;
 }
 
-export function useCharts(args: { p_from: string; p_to: string }) { return useRpc<any>(["charts", args], "crm_chart_data", args); }
-export function useStats(args: { p_from: string; p_to: string }) { return useRpc<any>(["stats", args], "crm_dashboard_stats", args); }
+export function useCharts(args: { p_from: string; p_to: string; p_scope?: string }) { return useRpc<any>(["charts", args], "crm_chart_data", args); }
+export function useStats(args: { p_from: string; p_to: string; p_scope?: string }) { return useRpc<any>(["stats", args], "crm_dashboard_stats", args); }
 export function Section({ title, subtitle, children, action }: { title: string; subtitle?: string; children: React.ReactNode; action?: React.ReactNode }) { return <Card className="p-4"><CardHeader title={title} subtitle={subtitle} action={action} />{children}</Card>; }
 export function QueryBoundary({ q, children, h = "h-40" }: { q: { isLoading: boolean; error: unknown; refetch: () => void }; children: React.ReactNode; h?: string }) {
   if (q.isLoading) return <Skeleton className={cn("w-full", h)} />; if (q.error) return <ErrorState message={(q.error as Error).message} onRetry={q.refetch} />; return <>{children}</>;

@@ -25,6 +25,10 @@ const AUTHENTICATED_ALLOWLIST = [
   "crm_dashboard_stats(timestamptz,timestamptz)", "crm_chart_data(timestamptz,timestamptz)", "crm_source_analytics(timestamptz,timestamptz)",
   "crm_campaign_performance(timestamptz,timestamptz)", "crm_nav_counts()", "crm_team_snapshot()", "crm_team_performance(timestamptz,timestamptz)",
   "_ist_day_start(timestamptz)",
+  // 0012 test-data management (scope-aware KPIs, admin-only cleanup / audit)
+  "_scope_ok(boolean,text)", "_lead_in_scope(uuid,text)", "crm_dashboard_stats(timestamptz,timestamptz,text)", "crm_chart_data(timestamptz,timestamptz,text)", "crm_source_analytics(timestamptz,timestamptz,text)",
+  "crm_campaign_performance(timestamptz,timestamptz,text)", "crm_team_performance(timestamptz,timestamptz,text)", "crm_set_batch_test_flag(uuid,boolean)", "crm_test_cleanup_preview(uuid)",
+  "crm_test_cleanup_execute(uuid,text,integer)", "crm_assignment_audit()",
   // 0011 bulk import: every one starts with _require_admin()
   "crm_import_create_batch(jsonb)", "crm_import_stage_raw(uuid,jsonb)", "crm_import_configure(uuid,jsonb)", "crm_import_rows_page(uuid,integer,integer,text,boolean)",
   "crm_import_apply_validation(uuid,jsonb)", "crm_import_finalize_validation(uuid)", "crm_import_process_chunk(uuid,integer)", "crm_import_retry_failed(uuid)",
@@ -41,7 +45,7 @@ beforeAll(async () => {
 }, 180_000);
 afterAll(async () => { await db?.stop(); });
 
-describe("function privilege inventory (all migrations 0001–0011)", () => {
+describe("function privilege inventory (all migrations 0001–0012)", () => {
   const inventory = async () => (await db.admin.query(`
     select p.oid::regprocedure::text as sig, p.proname,
            has_function_privilege('anon', p.oid, 'execute') as anon,

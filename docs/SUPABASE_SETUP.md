@@ -48,6 +48,7 @@ Dashboard → **Authentication → Sign In / Providers → Email**: keep Email o
 | 9 | `0009_cron_auth_hardening.sql` | Hardened cron HTTP call (cleans pasted secrets), `crm_cron_diagnose()`, atomic webhook-retry claim |
 | 10 | `0010_fix_counsellor_provisioning.sql` | Table privileges for the server's secret key (counsellor creation, webhook log, cron log) and orphan-login healing |
 | 11 | `0011_bulk_lead_import.sql` | Bulk Excel/CSV import: `import_batches` / `import_rows` staging (admin-only), additive lead columns (`profile`, `source_detail`, `import_batch_id`), the admin-only `crm_import_*` functions and a daily `sru-crm-import-retention` pg_cron cleanup. Additive and safe to re-run |
+| 12 | `0012_test_data_management.sql` | Test-data flag and safe cleanup (admin-only `crm_test_cleanup_preview` / `_execute`, `crm_set_batch_test_flag`, `crm_assignment_audit`), Production/Test/All scope on the dashboard KPI functions, current-state dashboard metrics, daily-capacity enforcement for single-counsellor and column imports, and a database guard that blocks outbound WhatsApp to test leads. Additive and safe to re-run; **nothing is deleted when it is applied** |
 
 `0007` is safe to re-run. If it prints "pg_cron is not enabled", enable the extension (step 1) and run `0007` again.
 Check: `select count(*) from public.user_profiles;` runs without error (returns 0 on a new project).
@@ -120,3 +121,12 @@ Sign in as admin → create a manual lead → assign it to a counsellor. In a se
 * Imports run in small chunks (100 rows per request) driven by the open browser tab; they are resumable from Import History and idempotent (a replayed row never creates a second lead or enquiry). Nothing here uses Vercel Cron.
 * Staged rows are private (no client can read them). Student data in a row is cleared as soon as the row succeeds; invalid and failed rows are kept 30 days for correction, then scrubbed by the `sru-crm-import-retention` pg_cron job (`select * from cron.job where jobname = 'sru-crm-import-retention';`).
 * Importing never sends a WhatsApp message, e-mail or call, and is not consent to market: the file's **Consent Status** column is recorded per student.
+
+
+## Data Management and test-data cleanup (Settings → Data Management, admins only)
+
+- **Nothing is cleaned up automatically.** Applying `0012` or deploying never deletes anything.
+- **Assignment audit**: shows totals, each counsellor's daily capacity and remaining capacity, assignments by method, days where a counsellor exceeded capacity, and the assignment mode of recent imports.
+- **Capacity**: *Auto-assign* always respects each counsellor's remaining daily capacity. *Assign all to one counsellor* and *Counsellor column* now also stop at the daily capacity and leave the excess unassigned, unless the administrator ticks "Ignore the counsellor's daily capacity" in the import wizard. *Keep unassigned* never assigns.
+- **Test flag**: an import can be marked "This is a TEST import", or an existing batch can be marked/unmarked on the Data Management page. Test leads show a TEST badge, are excluded from production KPIs by default (dashboard scope: Production / Test / All), and cannot receive outbound WhatsApp. Internal follow-ups and simulated call outcomes still work.
+- **Cleanup**: choose a batch, review the preview (leads, enquiries, assignments, call logs, follow-ups, status history, applications, notifications, duplicate-review records and other dependents), then type `DELETE TEST DATA`. A lead is only eligible if it is in that batch **and** its name starts with TEST **and** it has the "TEST DATA — DO NOT CONTACT" remark **and** its email is blank or on example.com/.org/.net. Leads with a verified admission, an enquiry from outside the batch, or an inbound WhatsApp message are excluded and listed for manual review. The deletion is one transaction, is audited (`TEST_DATA_CLEANED`, counts only, no personal data), and the import batch history is kept and marked "test data cleaned up". Users, profiles, settings, integrations, cron jobs and genuine student data are never touched.

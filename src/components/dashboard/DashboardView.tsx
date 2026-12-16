@@ -21,22 +21,31 @@ export function DashboardView({ role }: { role: "ADMIN" | "COUNSELLOR" }) {
   return (
     <div className="space-y-5">
       <PageHeader title={admin ? "Admissions Dashboard" : "My Dashboard"} description={`Admissions 2027 · ${r.label}${admin ? "" : " · your assigned leads"}`} actions={r.ui} />
+      {r.scope !== "PRODUCTION" && <div role="status" className="rounded-lg border border-brand-orange/40 bg-orange-50 p-2.5 text-sm text-brand-charcoal">{r.scope === "TEST" ? "Showing TEST leads only. These are fictional records, excluded from production admissions figures." : "Showing production AND test leads together. Switch back to “Production leads” for real admissions figures."}</div>}
       <QueryBoundary q={stats} h="h-28">
+        <h3 className="text-xs font-bold uppercase tracking-wide text-app-muted">Right now <span className="font-normal normal-case">· where {admin ? "the" : "your"} leads stand today (leads created in the selected period)</span></h3>
         <StatGrid>
-          <Stat label={admin ? "Total unique leads" : "My leads"} value={num(s.total_unique)} sub={admin ? `${num(s.total_enquiries)} enquiries · ${num(s.duplicate_enquiries)} repeat` : undefined} href={`${L}${admin ? "" : ""}`} />
-          <Stat label="New today" value={num(s.new_today)} href={`${L}?view=new-today`} tone="orange" />
-          {admin && <Stat label="Unassigned" value={num(s.unassigned)} href="/admin/leads/unassigned" tone={s.unassigned ? "red" : undefined} />}
-          {admin && <Stat label="Assigned" value={num(s.assigned)} sub="in this period" href={`${L}?milestone=assigned`} />}
-          <Stat label="Not yet contacted" value={num(s.uncontacted)} href={`${L}?view=not-contacted`} tone={s.uncontacted ? "orange" : undefined} />
-          <Stat label="Contacted" value={num(s.contacted)} sub={pct(s.contacted, s.total_unique)} href={`${L}?milestone=contacted`} />
-          <Stat label="Interested" value={num(s.interested)} sub={`${num(s.current_interested)} currently`} href={`${L}?milestone=interested`} />
-          <Stat label="Qualified" value={num(s.qualified)} sub={`${num(s.current_qualified)} currently`} href={`${L}?milestone=qualified`} />
+          <Stat label={admin ? "Total unique leads" : "My leads"} value={num(s.total_unique)} sub={admin ? `${num(s.total_enquiries)} enquiries · ${num(s.duplicate_enquiries)} repeat` : undefined} href={L} />
+          <Stat label="New today" value={num(s.new_today)} sub="created since midnight IST" href={`${L}?view=new-today`} tone="orange" />
+          <Stat label="Open leads" value={num(s.current_open)} sub={`${num(s.current_closed)} closed`} href={L} />
+          {admin && <Stat label="Currently assigned" value={num(s.current_assigned)} sub={`of ${num(s.total_unique)} · has an owner now`} href={`${L}?milestone=assigned`} />}
+          {admin && <Stat label="Unassigned — open" value={num(s.current_unassigned_open)} sub={`+ ${num(s.current_unassigned_closed)} closed with no owner`} href="/admin/leads/unassigned" tone={s.current_unassigned_open ? "red" : undefined} />}
+          <Stat label="In “New Lead” stage now" value={num(s.current_new_stage)} sub="not yet worked on" href={`${L}?view=not-contacted`} tone={s.current_new_stage ? "orange" : undefined} />
+          <Stat label="Interested now" value={num(s.current_interested)} sub="stage is Interested today" href={`${L}?milestone=interested`} />
+          <Stat label="Qualified now" value={num(s.current_qualified)} sub="stage is Qualified today" href={`${L}?milestone=qualified`} />
           <Stat label="Follow-ups due today" value={num(s.followups_today)} href={`${base(admin)}/follow-ups`} tone="orange" />
           <Stat label="Overdue follow-ups" value={num(s.overdue)} href={`${base(admin)}/follow-ups`} tone={s.overdue ? "red" : undefined} />
+          {admin && <Stat label="Assignment events" value={num(s.assignment_events)} sub="leads given an owner in this period" href={`${L}?milestone=assigned`} />}
+          {admin && <Stat label="Needs review" value={num(s.needs_review)} sub="possible duplicates / incomplete" href="/admin/leads/duplicates" tone={s.needs_review ? "orange" : undefined} />}
+        </StatGrid>
+        <h3 className="mt-4 text-xs font-bold uppercase tracking-wide text-app-muted">Funnel <span className="font-normal normal-case">· cumulative: students who have EVER reached each step, so these never go down</span></h3>
+        <StatGrid>
+          <Stat label="Ever contacted" value={num(s.contacted)} sub={pct(s.contacted, s.total_unique)} href={`${L}?milestone=contacted`} />
+          <Stat label="Ever interested" value={num(s.interested)} sub={pct(s.interested, s.total_unique)} href={`${L}?milestone=interested`} />
+          <Stat label="Ever qualified" value={num(s.qualified)} sub={pct(s.qualified, s.total_unique)} href={`${L}?milestone=qualified`} />
           <Stat label="Applications" value={num(s.applications)} sub={`${num(s.all_applications)} all-time`} href={`${L}?milestone=applications`} />
           <Stat label="Confirmed admissions" value={num(s.confirmed)} sub={`${pct(s.confirmed, s.total_unique)} of leads`} href={`${L}?milestone=confirmed`} tone="green" />
-          <Stat label="Closed" value={num(s.closed)} href={`${L}?milestone=closed`} />
-          {admin && <Stat label="Needs review" value={num(s.needs_review)} sub="possible duplicates / incomplete" href="/admin/leads/duplicates" tone={s.needs_review ? "orange" : undefined} />}
+          <Stat label="Closed" value={num(s.closed)} sub="Not interested / eligible / invalid" href={`${L}?milestone=closed`} />
         </StatGrid>
       </QueryBoundary>
       <div className="grid gap-4 xl:grid-cols-3">
