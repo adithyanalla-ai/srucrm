@@ -14,12 +14,13 @@ import { BarList, FunnelViz, QueryBoundary, Section, SourceDonut, Stat, StatGrid
 import { ANALYTICS_SOURCE_LABELS, PIPELINE_COLUMNS, STAGE_MAP, type Stage } from "@/lib/constants";
 import { cn, fmtDateTimeY, money, num, pct, relativeTime } from "@/lib/utils";
 import { ImportWizard } from "@/components/import/ImportWizard";
+import { useScope, withScope } from "@/hooks/useScope";
 
 /* ───────── Kanban pipeline ───────── */
 export function PipelineView({ role }: { role: "ADMIN" | "COUNSELLOR" }) {
-  const admin = role === "ADMIN"; const { data: dir } = useDirectory(); const { toast } = useToast();
+  const admin = role === "ADMIN"; const { data: dir } = useDirectory(); const { toast } = useToast(); const { scope } = useScope();
   const [drag, setDrag] = useState<string | null>(null); const [over, setOver] = useState<string | null>(null); const [closing, setClosing] = useState<{ id: string; v: number; stage: Stage } | null>(null); const [verify, setVerify] = useState<{ id: string; name: string } | null>(null);
-  const q = useQuery({ queryKey: ["pipeline", "cards"], queryFn: async () => unwrap(await supabaseBrowser().from("leads").select("id, full_name, programme, stage, priority, assigned_to, next_follow_up_at, version, updated_at").is("deleted_at", null).order("updated_at", { ascending: false }).limit(1500)) as any[] });
+  const q = useQuery({ queryKey: ["pipeline", "cards", scope], queryFn: async () => unwrap(await withScope(supabaseBrowser().from("leads").select("id, full_name, programme, stage, priority, assigned_to, next_follow_up_at, version, updated_at").is("deleted_at", null), scope).order("updated_at", { ascending: false }).limit(1500)) as any[] });
   const upd = useUpdateLead({ quiet: true });
   const drop = (colKey: string) => {
     const col = PIPELINE_COLUMNS.find((c) => c.key === colKey)!; const card = q.data?.find((c) => c.id === drag); setDrag(null); setOver(null);
@@ -74,7 +75,7 @@ export function CampaignAnalyticsView() {
 /* ───────── Reports ───────── */
 export function ReportsView() {
   const r = useRange("30d"); const stats = useStats(r.args); const s = stats.data ?? {};
-  const href = `/api/export/leads?from=${encodeURIComponent(r.from)}&to=${encodeURIComponent(r.to)}`;
+  const href = `/api/export/leads?from=${encodeURIComponent(r.from)}&to=${encodeURIComponent(r.to)}&scope=${r.scope}`;
   return (
     <div className="space-y-4"><PageHeader title="Reports" description="Summary for the selected period, with CSV export of the underlying leads." actions={r.ui} />
       <QueryBoundary q={stats}><Card className="space-y-3 p-4"><h3 className="font-bold">Admissions summary — {r.label}</h3>

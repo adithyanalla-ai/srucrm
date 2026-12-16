@@ -11,7 +11,7 @@ import { fmtDateTimeY } from "@/lib/utils";
 export const IMPORT_PHRASE = "DELETE IMPORTED LEADS";
 export type ImportRow = { id: string; batch_code: string; file_name: string; created_at: string; uploaded_by: string | null; source_category: string; campaign_name: string | null; total_rows: number; created_count: number;
   repeat_count: number; review_count: number; invalid_rows: number; skipped_count: number; failed_count: number; status: string; is_test: boolean; classification: "TEST" | "PRODUCTION"; cleanup_status: "NONE" | "PARTIALLY_CLEANED" | "CLEANED_UP";
-  cleaned_at: string | null; leads_now: number; assigned_now: number; unassigned_now: number; contacted_now: number; applications_now: number; confirmed_now: number };
+  cleaned_at: string | null; cleaned_by_name?: string | null; imported_leads?: number; deleted_leads?: number; deleted_repeats?: number; protected_leads?: number; manual_review_leads?: number; remaining_leads?: number; leads_now: number; assigned_now: number; unassigned_now: number; contacted_now: number; applications_now: number; confirmed_now: number };
 type Reasoned = { batch_code: string; lead_code: string; reasons: string[] };
 export type CleanupPreview = { batches: { id: string; batch_code: string; file_name: string; mode: string; total_rows: number; leads_now: number; eligible_leads: number; protected: number; manual_review: number; eligible_repeats: number; cleanup_status: string }[];
   totals: { records_originally_imported: number; leads_in_selected_batches: number; eligible_leads: number; eligible_repeat_enquiries: number; protected: number; manual_review: number; leads_remaining_after: number };
@@ -78,7 +78,7 @@ export function ManageImports({ open, onOpenChange }: { open: boolean; onOpenCha
         <div className="flex h-full flex-col">
           <div className="border-b border-app-border p-4 pr-12">
             <h2 className="flex items-center gap-2 text-lg font-bold"><FolderOpen className="h-5 w-5 text-brand-orange" aria-hidden />Manage Imports</h2>
-            <p className="mt-1 flex items-start gap-1.5 text-xs text-app-muted"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /><span><b>Delete imported leads</b> removes the CRM records a batch created. The <b>import history</b> (file name, counts, who and when) always stays. The <b>uploaded file contents</b> are cleared automatically by the retention job and are not affected here.</span></p>
+            <p className="mt-1 flex items-start gap-1.5 text-xs text-app-muted"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /><span><b>Mark as test data</b> only <i>reclassifies</i> a batch: its leads are hidden from production dashboards, queues, counts and capacity but nothing is deleted. <b>Delete imported leads</b> <i>permanently removes</i> every eligible record the batch created (assignments, history, follow-ups, call logs and test applications included) — it works on production or test batches, and genuine admissions and real activity are always protected. The <b>import history</b> (file name, counts, who and when) always stays. The <b>uploaded file contents</b> are cleared automatically by the retention job and are not affected here.</span></p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
               <div className="relative lg:col-span-2"><Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-app-muted" aria-hidden /><Input aria-label="Search by file name or batch" className="pl-8" placeholder="Search file name or batch" value={text} onChange={(e) => setText(e.target.value)} /></div>
               <Select aria-label="Test or production" value={cls} onChange={(e) => setCls(e.target.value)}><option value="">Test + production</option><option value="PRODUCTION">Production only</option><option value="TEST">Test only</option></Select>
@@ -106,7 +106,7 @@ export function ManageImports({ open, onOpenChange }: { open: boolean; onOpenCha
                   <div className="flex flex-wrap gap-1.5">
                     <Button size="sm" variant="ghost" onClick={() => setDetails(details === r.id ? null : r.id)} aria-expanded={details === r.id}>View details</Button>
                     <a className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-app-border bg-white px-2.5 text-xs font-semibold hover:bg-slate-50" href={`/api/import/batches/${r.id}/report?kind=report`}><Download className="h-3.5 w-3.5" aria-hidden />Import report</a>
-                    {r.cleanup_status !== "CLEANED_UP" && <Button size="sm" loading={busyId === r.id} onClick={() => toggleTest(r)}><FlaskConical className="h-3.5 w-3.5" aria-hidden />{r.is_test ? "Return to production" : "Mark as test data"}</Button>}
+                    {r.cleanup_status !== "CLEANED_UP" && <Button size="sm" loading={busyId === r.id} onClick={() => toggleTest(r)} title="Classification only — nothing is deleted"><FlaskConical className="h-3.5 w-3.5" aria-hidden />{r.is_test ? "Return to production" : "Mark as test data"}</Button>}
                     <Button size="sm" variant="danger" disabled={r.leads_now === 0 && r.cleanup_status === "CLEANED_UP"} onClick={() => loadPreview([r.id])}><Trash2 className="h-3.5 w-3.5" aria-hidden />Delete imported leads</Button>
                   </div>
                 </div>
@@ -115,6 +115,11 @@ export function ManageImports({ open, onOpenChange }: { open: boolean; onOpenCha
                   <Metric label="Assigned now" value={r.assigned_now} /><Metric label="Unassigned now" value={r.unassigned_now} /><Metric label="Contacted" value={r.contacted_now} />
                   <Metric label="Applications" value={r.applications_now} /><Metric label="Confirmed" value={r.confirmed_now} /><Metric label="Leads in CRM now" value={r.leads_now} />
                 </div>
+                {r.cleanup_status !== "NONE" && (
+                  <p className="mt-2 rounded-lg bg-green-50 px-3 py-2 text-xs text-success" data-testid="cleanup-history">
+                    <b>{CLEANUP[r.cleanup_status]}</b>{r.cleaned_at ? ` on ${fmtDateTimeY(r.cleaned_at)}` : ""}{r.cleaned_by_name ? ` by ${r.cleaned_by_name}` : ""} · imported {r.imported_leads ?? r.created_count} · permanently deleted <b>{r.deleted_leads ?? 0}</b> · protected {r.protected_leads ?? 0} · remaining <b>{r.remaining_leads ?? r.leads_now}</b>
+                  </p>
+                )}
                 {details === r.id && (
                   <dl className="mt-3 grid gap-x-6 gap-y-1 rounded-lg border border-app-border bg-slate-50 p-3 text-xs sm:grid-cols-2">
                     {[["Import batch ID", r.id], ["Batch code", r.batch_code], ["File", r.file_name], ["Uploaded", fmtDateTimeY(r.created_at)], ["Uploaded by", r.uploaded_by ?? "—"], ["Lead source", r.source_category], ["Campaign", r.campaign_name ?? "—"],

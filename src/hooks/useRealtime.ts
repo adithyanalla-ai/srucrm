@@ -5,6 +5,29 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 
 export type LiveState = "connecting" | "live" | "reconnecting";
 
+/** Query-key prefixes that depend on lead data. A lead INSERT/UPDATE/DELETE (or a cascading delete of its rows) refreshes all of them. */
+export const LEAD_KEYS = ["leads", "lead", "stats", "charts", "pipeline", "nav-counts", "team", "sources", "campaigns", "queue", "applications", "admissions", "performance", "follow-ups", "calls", "calendar", "wa", "notifications", "global-search", "recent-status", "recent-activity", "import-overview", "assignment-audit"];
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Listener = { on: (...args: any[]) => any };
+
+/** Registers every table listener. Each listener reacts to INSERT, UPDATE and DELETE (so deleted imports vanish without a reload). */
+export function bindCrmListeners<C extends Listener>(channel: C, bump: (group: string, keys: string[]) => void): C {
+  const t = (table: string, group: string, keys: string[]) => (channel as Listener).on("postgres_changes", { event: "*", schema: "public", table }, () => bump(group, keys));
+  t("leads", "leads", LEAD_KEYS);
+  t("import_batches", "ib", ["import-overview", "import-batches", "assignment-audit"]);
+  t("follow_ups", "fu", ["follow-ups", "lead", "stats", "nav-counts", "team", "queue", "calendar"]);
+  t("notifications", "nt", ["notifications", "nav-counts"]);
+  t("whatsapp_messages", "wa", ["wa", "nav-counts", "queue"]);
+  t("whatsapp_conversations", "wc", ["wa", "nav-counts"]);
+  t("lead_activities", "act", ["lead", "recent-activity", "recent-status"]);
+  t("lead_status_history", "sh", ["lead", "recent-status", "performance", "team"]);
+  t("call_logs", "cl", ["lead", "calls", "performance", "team"]);
+  t("admissions", "ad", ["admissions", "stats", "team"]);
+  t("applications", "ap", ["applications", "lead"]);
+  return channel;
+}
+
 /**
  * Permission-scoped realtime. Supabase Realtime applies each table's SELECT policy, so a counsellor only receives events for
  * leads they own and an admin receives everything. Events never carry state into the UI directly: they invalidate the affected
@@ -23,19 +46,7 @@ export function useRealtimeSync(userId: string): LiveState {
       clearTimeout(timers[group]);                                  // coalesce bursts (bulk assignment, imports)
       timers[group] = setTimeout(() => keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] })), 250);
     };
-    const leadKeys = ["leads", "lead", "stats", "charts", "pipeline", "nav-counts", "team", "sources", "campaigns", "queue", "applications", "admissions", "performance", "follow-ups", "recent-status", "recent-activity", "import-overview", "assignment-audit"];
-    const channel = sb.channel(`crm-sync-${userId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "leads" }, () => bump("leads", leadKeys))
-      .on("postgres_changes", { event: "*", schema: "public", table: "import_batches" }, () => bump("ib", ["import-overview", "import-batches", "assignment-audit"]))
-      .on("postgres_changes", { event: "*", schema: "public", table: "follow_ups" }, () => bump("fu", ["follow-ups", "lead", "stats", "nav-counts", "team", "queue", "calendar"]))
-      .on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, () => bump("nt", ["notifications", "nav-counts"]))
-      .on("postgres_changes", { event: "*", schema: "public", table: "whatsapp_messages" }, () => bump("wa", ["wa", "nav-counts", "queue"]))
-      .on("postgres_changes", { event: "*", schema: "public", table: "whatsapp_conversations" }, () => bump("wc", ["wa", "nav-counts"]))
-      .on("postgres_changes", { event: "*", schema: "public", table: "lead_activities" }, () => bump("act", ["lead", "recent-activity", "recent-status"]))
-      .on("postgres_changes", { event: "*", schema: "public", table: "lead_status_history" }, () => bump("sh", ["lead", "recent-status", "performance", "team"]))
-      .on("postgres_changes", { event: "*", schema: "public", table: "call_logs" }, () => bump("cl", ["lead", "calls", "performance", "team"]))
-      .on("postgres_changes", { event: "*", schema: "public", table: "admissions" }, () => bump("ad", ["admissions", "stats", "team"]))
-      .on("postgres_changes", { event: "*", schema: "public", table: "applications" }, () => bump("ap", ["applications", "lead"]))
+    const channel = bindCrmListeners(sb.channel(`crm-sync-${userId}`), bump)
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
           setState("live");

@@ -14,17 +14,19 @@ import { RescheduleDialog } from "@/components/leads/LeadDetail";
 import { FOLLOW_UP_TYPE_MAP } from "@/lib/constants";
 import { addDaysYmd, cn, fmtDateTimeY, istStart, istYmd, telHref, waHref } from "@/lib/utils";
 import type { FollowUp } from "@/lib/types";
+import { useScope } from "@/hooks/useScope";
 
 type Tab = "overdue" | "today" | "upcoming" | "completed";
 export function FollowUpsView({ role }: { role: "ADMIN" | "COUNSELLOR" }) {
   const admin = role === "ADMIN"; const sp = useSearchParams(); const router = useRouter(); const path = usePathname();
   const tab = (["overdue", "today", "upcoming", "completed"].includes(sp.get("tab") ?? "") ? sp.get("tab") : "today") as Tab;
-  const [resch, setResch] = useState<FollowUp | null>(null); const { data: dir } = useDirectory(); const inv = useInvalidateCrm(); const { toast } = useToast();
+  const [resch, setResch] = useState<FollowUp | null>(null); const { data: dir } = useDirectory(); const inv = useInvalidateCrm(); const { toast } = useToast(); const { scope, flag } = useScope();
   const q = useQuery({
-    queryKey: ["follow-ups", "list", tab],
+    queryKey: ["follow-ups", "list", scope, tab],
     queryFn: async () => {
       const today = istYmd(); const s = istStart(today).toISOString(); const e = istStart(addDaysYmd(today, 1)).toISOString(); const now = new Date().toISOString();
-      let b: any = supabaseBrowser().from("follow_ups").select("*, leads(id, full_name, lead_code, mobile, programme, stage, assigned_to)");
+      let b: any = supabaseBrowser().from("follow_ups").select(`*, leads${flag === null ? "" : "!inner"}(id, full_name, lead_code, mobile, programme, stage, assigned_to, is_synthetic)`);
+      if (flag !== null) b = b.eq("leads.is_synthetic", flag);
       if (tab === "overdue") b = b.eq("status", "PENDING").lt("scheduled_at", now).order("scheduled_at");
       else if (tab === "today") b = b.eq("status", "PENDING").gte("scheduled_at", s).lt("scheduled_at", e).order("scheduled_at");
       else if (tab === "upcoming") b = b.eq("status", "PENDING").gte("scheduled_at", e).order("scheduled_at");

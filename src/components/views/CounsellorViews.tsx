@@ -10,14 +10,15 @@ import { Button, Card, Field, Input, PageHeader } from "@/components/ui/primitiv
 import { Stat, StatGrid, QueryBoundary, Section, FunnelViz, useCharts, useRange } from "@/components/dashboard/parts";
 import { duration, num, pct } from "@/lib/utils";
 import type { Profile } from "@/lib/types";
+import { withScope } from "@/hooks/useScope";
 
 export function MyPerformanceView({ userId }: { userId: string }) {
   const r = useRange("30d"); const charts = useCharts(r.args);
-  const mine = useQuery({ queryKey: ["performance", "mine", r.args], queryFn: async () => {
+  const mine = useQuery({ queryKey: ["performance", "mine", r.args, userId], queryFn: async () => {
     const sb = supabaseBrowser(); const [calls, fus, hist] = await Promise.all([
-      sb.from("call_logs").select("outcome, called_at").eq("counsellor_id", userId).gte("called_at", r.from).lt("called_at", r.to).limit(5000),
-      sb.from("follow_ups").select("status, completed_at, scheduled_at").eq("counsellor_id", userId).limit(5000),
-      sb.from("lead_assignments").select("assigned_at, first_contact_at").eq("assigned_to", userId).gte("assigned_at", r.from).lt("assigned_at", r.to).limit(5000)]);
+      withScope(sb.from("call_logs").select(`outcome, called_at, leads${r.scope === "ALL" ? "" : "!inner"}(is_synthetic)`), r.scope, "leads.is_synthetic").eq("counsellor_id", userId).gte("called_at", r.from).lt("called_at", r.to).limit(5000),
+      withScope(sb.from("follow_ups").select(`status, completed_at, scheduled_at, leads${r.scope === "ALL" ? "" : "!inner"}(is_synthetic)`), r.scope, "leads.is_synthetic").eq("counsellor_id", userId).limit(5000),
+      withScope(sb.from("lead_assignments").select(`assigned_at, first_contact_at, leads${r.scope === "ALL" ? "" : "!inner"}(is_synthetic)`), r.scope, "leads.is_synthetic").eq("assigned_to", userId).gte("assigned_at", r.from).lt("assigned_at", r.to).limit(5000)]);
     const calls_ = unwrap(calls) as any[], fu = unwrap(fus) as any[], as_ = unwrap(hist) as any[];
     const resp = as_.filter((a) => a.first_contact_at).map((a) => (new Date(a.first_contact_at).getTime() - new Date(a.assigned_at).getTime()) / 1000);
     return { attempts: calls_.length, connected: calls_.filter((c) => c.outcome === "CONNECTED").length, assigned: as_.length, avgResp: resp.length ? resp.reduce((a, b) => a + b, 0) / resp.length : null, done: fu.filter((f) => f.status === "COMPLETED" && f.completed_at && f.completed_at >= r.from && f.completed_at < r.to).length, overdue: fu.filter((f) => f.status === "PENDING" && new Date(f.scheduled_at) < new Date()).length };

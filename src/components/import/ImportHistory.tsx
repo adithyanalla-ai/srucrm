@@ -8,14 +8,14 @@ import { Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/primitiv
 import { fmtDateTimeY } from "@/lib/utils";
 
 type B = { id: string; batch_code: string; file_name: string; created_at: string; campaign_name: string | null; source_category: string; total_rows: number; created_count: number; repeat_count: number;
-  review_count: number; invalid_rows: number; skipped_count: number; failed_count: number; status: string; is_test: boolean; test_cleaned_at: string | null; uploader: { full_name: string } | null };
+  review_count: number; invalid_rows: number; skipped_count: number; failed_count: number; status: string; is_test: boolean; test_cleaned_at: string | null; cleanup_status?: string; cleaned_at?: string | null; cleanup_summary?: { leads_deleted?: number; protected?: number; leads_remaining?: number } | null; cleaner?: { full_name: string } | null; uploader: { full_name: string } | null };
 const TONE: Record<string, string> = { COMPLETED: "bg-green-50 text-success", COMPLETED_WITH_ERRORS: "bg-amber-50 text-warn", PROCESSING: "bg-blue-50 text-blue-700", VALIDATED: "bg-slate-100 text-slate-700", UPLOADED: "bg-slate-100 text-slate-700", FAILED: "bg-red-50 text-danger" };
 const LABEL: Record<string, string> = { COMPLETED: "Completed", COMPLETED_WITH_ERRORS: "Completed with errors", PROCESSING: "In progress", VALIDATED: "Ready to import", UPLOADED: "Not validated", FAILED: "Failed" };
 
 export function ImportHistoryView() {
   const q = useQuery({
     queryKey: ["import-batches"], refetchInterval: 15_000,
-    queryFn: async () => unwrap(await supabaseBrowser().from("import_batches").select("id, batch_code, file_name, created_at, campaign_name, source_category, total_rows, created_count, repeat_count, review_count, invalid_rows, skipped_count, failed_count, status, is_test, test_cleaned_at, uploader:user_profiles!uploaded_by(full_name)").order("created_at", { ascending: false }).limit(100)) as unknown as B[],
+    queryFn: async () => unwrap(await supabaseBrowser().from("import_batches").select("id, batch_code, file_name, created_at, campaign_name, source_category, total_rows, created_count, repeat_count, review_count, invalid_rows, skipped_count, failed_count, status, is_test, test_cleaned_at, cleanup_status, cleaned_at, cleanup_summary, cleaner:user_profiles!cleaned_by(full_name), uploader:user_profiles!uploaded_by(full_name)").order("created_at", { ascending: false }).limit(100)) as unknown as B[],
   });
   const link = "inline-flex items-center gap-1 text-xs font-semibold text-brand-orange hover:underline";
   return (
@@ -28,7 +28,7 @@ export function ImportHistoryView() {
             <td className="p-2.5 font-semibold">{b.batch_code}</td><td className="max-w-[12rem] truncate p-2.5" title={b.file_name}>{b.file_name}</td><td className="p-2.5">{b.uploader?.full_name ?? "—"}</td><td className="p-2.5">{fmtDateTimeY(b.created_at)}</td>
             <td className="p-2.5">{b.campaign_name || "—"}<div className="text-xs text-app-muted">{b.source_category}</div></td>
             <td className="p-2.5 tabular-nums">{b.total_rows}</td><td className="p-2.5 tabular-nums">{b.created_count}</td><td className="p-2.5 tabular-nums">{b.repeat_count}</td><td className="p-2.5 tabular-nums">{b.review_count}</td><td className="p-2.5 tabular-nums">{b.invalid_rows + b.skipped_count}</td><td className="p-2.5 tabular-nums">{b.failed_count}</td>
-            <td className="p-2.5"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONE[b.status] ?? ""}`}>{LABEL[b.status] ?? b.status}</span>{b.is_test && <div className="mt-1"><span className="rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-brand-orange">{b.test_cleaned_at ? "TEST DATA CLEANED UP" : "TEST DATA"}</span></div>}</td>
+            <td className="p-2.5"><span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${TONE[b.status] ?? ""}`}>{LABEL[b.status] ?? b.status}</span>{b.is_test && <div className="mt-1"><span className="rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-brand-orange">{b.test_cleaned_at ? "TEST DATA CLEANED UP" : "TEST DATA"}</span></div>}{b.cleanup_status && b.cleanup_status !== "NONE" && <div className="mt-1 text-[10px] font-semibold text-success">{b.cleanup_status === "CLEANED_UP" ? "Cleaned up" : "Partially cleaned up"}{b.cleaner?.full_name ? ` by ${b.cleaner.full_name}` : ""}{b.cleaned_at ? ` · ${new Date(b.cleaned_at).toLocaleDateString("en-IN")}` : ""} · deleted {b.cleanup_summary?.leads_deleted ?? 0}, protected {b.cleanup_summary?.protected ?? 0}</div>}</td>
             <td className="space-y-1 p-2.5">
               {["VALIDATED", "PROCESSING", "UPLOADED"].includes(b.status) && <div><Link className={link} href={`/admin/import-export?batch=${b.id}`}>Resume</Link></div>}
               {b.status === "COMPLETED_WITH_ERRORS" && <div><Link className={link} href={`/admin/import-export?batch=${b.id}`}>Retry failed</Link></div>}

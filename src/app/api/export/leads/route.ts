@@ -13,6 +13,8 @@ export const GET = handler(async (req: NextRequest) => {
   const p = req.nextUrl.searchParams;
   let q = sb.from("leads").select(COLS.join(",")).order("created_at", { ascending: false }).limit(20000);
   q = applyLeadFilters(q, filtersFromParams(p)).is("deleted_at", null);
+  const scope = (p.get("scope") ?? "PRODUCTION").toUpperCase();                 // production by default; test leads only on request
+  if (scope !== "ALL") q = q.eq("is_synthetic", scope === "TEST");
   const { data, error } = await q;
   if (error) throw new ApiError(500, "Export failed. Nothing was exported.");
   const rows = (data ?? []) as unknown as Record<string, unknown>[];

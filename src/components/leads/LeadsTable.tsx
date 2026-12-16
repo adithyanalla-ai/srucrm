@@ -15,17 +15,20 @@ import { ManualLeadDialog } from "./ManualLeadDialog";
 import { INDIAN_STATES, PROGRAMMES, SOURCES, STAGES } from "@/lib/constants";
 import type { Lead } from "@/lib/types";
 import { cn, fmtDateTime, formatPhone, relativeTime, telHref, waHref } from "@/lib/utils";
+import { useScope } from "@/hooks/useScope";
 
 const COLS = "id, lead_code, full_name, mobile, programme, state, district, acquisition_source, acquisition_platform, campaign_name, assigned_to, stage, priority, last_contacted_at, next_follow_up_at, created_at, version, needs_review, application_status, is_synthetic";
 type Row = Pick<Lead, "id" | "lead_code" | "full_name" | "mobile" | "programme" | "state" | "district" | "acquisition_source" | "acquisition_platform" | "campaign_name" | "assigned_to" | "stage" | "priority" | "last_contacted_at" | "next_follow_up_at" | "created_at" | "version" | "needs_review" | "is_synthetic">;
 
 export function useLeadList(f: LeadFilters, base?: (q: any) => any) {
+  const { scope, flag } = useScope();
   return useQuery({
-    queryKey: ["leads", "list", f],
+    queryKey: ["leads", "list", scope, f],
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const size = f.size ?? 25, page = f.page ?? 0;
       let q: any = supabaseBrowser().from("leads").select(COLS, { count: "exact" }).is("deleted_at", null);
+      if (flag !== null) q = q.eq("is_synthetic", flag);   // production by default; test leads only when the scope says so
       if (base) q = base(q);
       q = applyLeadFilters(q, f).order(SORTABLE[f.sort ?? "created_at"] ?? "created_at", { ascending: f.dir === "asc", nullsFirst: false }).order("id").range(page * size, page * size + size - 1);
       const res = await q; if (res.error) throw new Error(res.error.message);
@@ -39,7 +42,7 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
   const f = useMemo(() => ({ ...filtersFromParams(new URLSearchParams(sp.toString())), ...fixed }), [sp, fixed]);
   const [qText, setQText] = useState(f.q ?? ""); const [showFilters, setShowFilters] = useState(false);
   const [sel, setSel] = useState<Set<string>>(new Set()); const [assignOpen, setAssignOpen] = useState(false); const [manual, setManual] = useState(false);
-  const { data: dir } = useDirectory(); const counsellors = (dir ?? []).filter((d) => d.role === "COUNSELLOR");
+  const { scope } = useScope(); const { data: dir } = useDirectory(); const counsellors = (dir ?? []).filter((d) => d.role === "COUNSELLOR");
   const { data, isLoading, isFetching, error, refetch } = useLeadList(f, base);
   const base_ = `${path}`;
   const set = (patch: Partial<LeadFilters>) => { const next = { ...f, ...patch, page: patch.page ?? 0 }; for (const k of Object.keys(fixed ?? {})) delete (next as any)[k]; const p = paramsFromFilters(next); router.replace(`${base_}${p.size ? `?${p}` : ""}`); setSel(new Set()); };
@@ -67,7 +70,7 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
   ], [admin, dir, sel, rows, allOnPage, hideAssignee]); // eslint-disable-line react-hooks/exhaustive-deps
   const table = useReactTable({ data: rows, columns, getCoreRowModel: getCoreRowModel(), manualPagination: true, manualSorting: true, getRowId: (r) => r.id });
 
-  const exportHref = `/api/export/leads?${paramsFromFilters({ ...f, page: 0 })}`;
+  const exportHref = `/api/export/leads?${paramsFromFilters({ ...f, page: 0 })}&scope=${scope}`;
   return (
     <div className="space-y-3">
       {!fixed?.view && <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Saved views">

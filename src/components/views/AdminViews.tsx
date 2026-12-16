@@ -14,6 +14,7 @@ import { useTeam } from "@/components/leads/Dialogs";
 import { LeadsTable } from "@/components/leads/LeadsTable";
 import { QueryBoundary, Section, useRange } from "@/components/dashboard/parts";
 import { duration, fmtDateTimeY, formatPhone, num, pct, relativeTime } from "@/lib/utils";
+import { useScope, withScope } from "@/hooks/useScope";
 
 /* ───────── Duplicate review ───────── */
 export function DuplicatesView() {
@@ -34,14 +35,14 @@ export function DuplicatesView() {
 
 /* ───────── Assignment page ───────── */
 export function AssignmentsView({ unassignedOnly }: { unassignedOnly?: boolean }) {
-  const team = useTeam(); const inv = useInvalidateCrm(); const { toast } = useToast();
+  const team = useTeam(); const inv = useInvalidateCrm(); const { toast } = useToast(); const { scope } = useScope();
   const auto = useQuery({ queryKey: ["settings", "auto"], queryFn: async () => (unwrap(await supabaseBrowser().from("app_settings").select("value").eq("key", "auto_assignment").maybeSingle()) as any)?.value?.enabled === true });
   const toggle = async () => { try { await api("/api/settings", "POST", { key: "auto_assignment", value: { enabled: !auto.data } }); auto.refetch(); toast("success", `Automatic assignment ${!auto.data ? "on" : "off"}`); } catch (e) { toast("error", (e as Error).message); } };
   const distribute = async () => {
     try {
       const elig = (team.data ?? []).filter((t) => t.is_active && t.is_available).map((t) => t.id);
       if (!elig.length) return toast("error", "No counsellor is available to receive leads.");
-      const rows = unwrap(await supabaseBrowser().from("leads").select("id").is("deleted_at", null).is("assigned_to", null).not("stage", "in", "(INVALID_LEAD,CLOSED,NOT_INTERESTED,NOT_ELIGIBLE)").order("created_at").limit(2000)) as { id: string }[];
+      const rows = unwrap(await supabaseBrowser().from("leads").select("id").is("deleted_at", null).eq("is_synthetic", scope === "TEST").is("assigned_to", null).not("stage", "in", "(INVALID_LEAD,CLOSED,NOT_INTERESTED,NOT_ELIGIBLE)").order("created_at").limit(2000)) as { id: string }[];
       if (!rows.length) return toast("success", "There are no unassigned leads.");
       if (!confirm(`Distribute ${rows.length} unassigned lead${rows.length > 1 ? "s" : ""} evenly across ${elig.length} available counsellor${elig.length > 1 ? "s" : ""}?`)) return;
       const r = await api<{ assigned: number }>("/api/leads/assign", "POST", { lead_ids: rows.map((x) => x.id), ...(elig.length > 1 ? { counsellor_ids: elig } : { counsellor_id: elig[0] }), reason: "Bulk distribution" });
@@ -51,7 +52,7 @@ export function AssignmentsView({ unassignedOnly }: { unassignedOnly?: boolean }
   return (
     <div className="space-y-4">
       <PageHeader title={unassignedOnly ? "Unassigned Leads" : "Lead Assignment"} description="Assign leads manually, in bulk, or by even distribution. Unavailable or deactivated counsellors never receive leads." actions={<div className="flex gap-2"><Button onClick={toggle} aria-pressed={!!auto.data}>Auto-assign: {auto.data ? "On" : "Off"}</Button><Button variant="primary" onClick={distribute}>Distribute all unassigned evenly</Button></div>} />
-      <Card className="overflow-x-auto p-0"><table className="w-full min-w-[40rem] text-sm"><thead className="bg-slate-50 text-left text-[11px] uppercase text-app-muted"><tr>{["Counsellor", "Status", "Today / capacity", "Total", "Uncontacted", "Overdue"].map((h) => <th key={h} className="px-3 py-2.5 font-semibold">{h}</th>)}</tr></thead><tbody className="divide-y divide-app-border">{(team.data ?? []).map((t) => <tr key={t.id}><td className="px-3 py-2 font-semibold">{t.full_name}</td><td className="px-3">{!t.is_active ? <Badge tone="neutral">Deactivated</Badge> : t.is_available ? <Badge tone="ok">Available</Badge> : <Badge tone="warn">Unavailable</Badge>}</td><td className="px-3">{t.assigned_today}/{t.daily_capacity}</td><td className="px-3">{t.total_assigned}</td><td className="px-3">{t.uncontacted}</td><td className={`px-3 ${t.overdue ? "font-semibold text-danger" : ""}`}>{t.overdue}</td></tr>)}</tbody></table></Card>
+      <Card className="overflow-x-auto p-0"><table className="w-full min-w-[40rem] text-sm"><thead className="bg-slate-50 text-left text-[11px] uppercase text-app-muted"><tr>{["Counsellor", "Status", "Today / capacity", "Total", "Uncontacted", "Overdue"].map((h) => <th key={h} className="px-3 py-2.5 font-semibold">{h}</th>)}</tr></thead><tbody className="divide-y divide-app-border">{(team.data ?? []).map((t) => <tr key={t.id}><td className="px-3 py-2 font-semibold">{t.full_name}</td><td className="px-3">{!t.is_active ? <Badge tone="neutral">Deactivated</Badge> : t.is_available ? <Badge tone="ok">Available</Badge> : <Badge tone="warn">Unavailable</Badge>}</td><td className="px-3"><span title="Production assignments today / daily capacity">{t.assigned_today_production ?? t.assigned_today}/{t.daily_capacity}</span>{(t.assigned_today_test ?? 0) > 0 && <span className="ml-1.5 rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#B45309]" title="Test assignments do not use production capacity">+{t.assigned_today_test} test</span>}</td><td className="px-3">{t.total_assigned}</td><td className="px-3">{t.uncontacted}</td><td className={`px-3 ${t.overdue ? "font-semibold text-danger" : ""}`}>{t.overdue}</td></tr>)}</tbody></table></Card>
       <LeadsTable role="ADMIN" fixed={{ counsellor: "unassigned" }} />
     </div>
   );
@@ -91,10 +92,10 @@ export function TeamPerformanceView() {
 
 /* ───────── Applications / admissions ───────── */
 export function ApplicationsView({ confirmed }: { confirmed?: boolean }) {
-  const { data: dir } = useDirectory();
-  const q = useQuery({ queryKey: [confirmed ? "admissions" : "applications", "list"], queryFn: async () => confirmed
-    ? unwrap(await supabaseBrowser().from("admissions").select("*, leads(id, full_name, programme, mobile, state)").eq("status", "VERIFIED").order("verified_at", { ascending: false }).limit(500)) as any[]
-    : unwrap(await supabaseBrowser().from("applications").select("*, leads(id, full_name, programme, mobile, stage, assigned_to)").not("started_at", "is", null).order("updated_at", { ascending: false }).limit(500)) as any[] });
+  const { data: dir } = useDirectory(); const { scope } = useScope();
+  const q = useQuery({ queryKey: [confirmed ? "admissions" : "applications", "list", scope], queryFn: async () => confirmed
+    ? unwrap(await withScope(supabaseBrowser().from("admissions").select(`*, leads${scope === "ALL" ? "" : "!inner"}(id, full_name, programme, mobile, state, is_synthetic)`), scope, "leads.is_synthetic").eq("status", "VERIFIED").order("verified_at", { ascending: false }).limit(500)) as any[]
+    : unwrap(await withScope(supabaseBrowser().from("applications").select(`*, leads${scope === "ALL" ? "" : "!inner"}(id, full_name, programme, mobile, stage, assigned_to, is_synthetic)`), scope, "leads.is_synthetic").not("started_at", "is", null).order("updated_at", { ascending: false }).limit(500)) as any[] });
   return (
     <div className="space-y-4"><PageHeader title={confirmed ? "Confirmed Admissions" : "Applications"} description={confirmed ? "Verified by an administrator." : "Application, document, eligibility and fee verification status."} />
       <QueryBoundary q={q}>{!q.data?.length ? <EmptyState title={confirmed ? "No confirmed admissions yet" : "No applications yet"} /> : <Card className="overflow-x-auto p-0"><table className="w-full min-w-[48rem] text-sm"><thead className="bg-slate-50 text-left text-[11px] uppercase text-app-muted"><tr>{(confirmed ? ["Student", "Programme", "Credited to", "Verified", "Notes"] : ["Student", "Programme", "Stage", "Submitted", "Documents", "Eligibility", "Fee"]).map((h) => <th key={h} className="px-3 py-2.5 font-semibold">{h}</th>)}</tr></thead><tbody className="divide-y divide-app-border">{q.data.map((a) => confirmed

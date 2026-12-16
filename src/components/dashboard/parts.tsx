@@ -7,14 +7,15 @@ import { RANGE_OPTIONS, resolveRange, type RangeKey } from "@/lib/dates";
 import { useRpc } from "@/hooks/useData";
 import { SOURCE_COLORS, ANALYTICS_SOURCE_LABELS } from "@/lib/constants";
 import { cn, istYmd, num, pct } from "@/lib/utils";
+import { scopeFlag, useScope, type Scope } from "@/hooks/useScope";
 
 export function useRange(initial: RangeKey = "30d") {
-  const [key, setKey] = useState<RangeKey>(initial); const [scope, setScope] = useState<"PRODUCTION" | "TEST" | "ALL">("PRODUCTION"); const [from, setFrom] = useState(istYmd()); const [to, setTo] = useState(istYmd());
+  const [key, setKey] = useState<RangeKey>(initial); const { scope, setScope } = useScope(); const [from, setFrom] = useState(istYmd()); const [to, setTo] = useState(istYmd());
   const r = resolveRange(key, { from, to });
   const ui = (
     <div className="flex flex-wrap items-center gap-2">
       <Select aria-label="Date range" className="h-9 w-48" value={key} onChange={(e) => setKey(e.target.value as RangeKey)}>{RANGE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>
-      <Select aria-label="Lead scope" className={cn("h-9 w-44", scope !== "PRODUCTION" && "border-brand-orange bg-orange-50 font-semibold")} value={scope} onChange={(e) => setScope(e.target.value as typeof scope)}>
+      <Select aria-label="Lead scope" className={cn("h-9 w-44", scope !== "PRODUCTION" && "border-brand-orange bg-orange-50 font-semibold")} value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
         <option value="PRODUCTION">Production leads</option><option value="TEST">Test leads only</option><option value="ALL">All leads (incl. test)</option></Select>
       {key === "custom" && <><Input aria-label="From date" type="date" className="h-9 w-40" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /><Input aria-label="To date" type="date" className="h-9 w-40" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></>}
     </div>
@@ -23,7 +24,7 @@ export function useRange(initial: RangeKey = "30d") {
 }
 
 /** Maps the dashboard scope to the leads.is_synthetic filter value (null = no filter). */
-export const scopeFlag = (scope: string): boolean | null => (scope === "TEST" ? true : scope === "ALL" ? null : false);
+export { scopeFlag };
 
 export function Stat({ label, value, sub, href, tone }: { label: string; value: React.ReactNode; sub?: string; href?: string; tone?: "red" | "orange" | "green" }) {
   const body = <><p className="text-[11px] font-semibold uppercase tracking-wide text-app-muted">{label}</p><p className={cn("mt-1 text-2xl font-extrabold tabular-nums", tone === "red" && "text-danger", tone === "orange" && "text-brand-orange", tone === "green" && "text-success")}>{value}</p>{sub && <p className="mt-0.5 text-xs text-app-muted">{sub}</p>}</>;

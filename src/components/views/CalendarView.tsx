@@ -9,6 +9,7 @@ import { Button, Card, PageHeader, Skeleton } from "@/components/ui/primitives";
 import { Tabs } from "@/components/ui/tabs";
 import { FOLLOW_UP_TYPE_MAP } from "@/lib/constants";
 import { addDaysYmd, cn, fmtTime, istStart, istYmd } from "@/lib/utils";
+import { useScope, withScope } from "@/hooks/useScope";
 
 type Mode = "day" | "week" | "month";
 const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -20,8 +21,8 @@ export function CalendarView({ role }: { role: "ADMIN" | "COUNSELLOR" }) {
   let start = anchor, days = 1;
   if (mode === "week") { start = addDaysYmd(anchor, -dow(anchor)); days = 7; }
   if (mode === "month") { const first = `${anchor.slice(0, 8)}01`; start = addDaysYmd(first, -dow(first)); const next = new Date(`${anchor.slice(0, 7)}-01T12:00:00Z`); next.setUTCMonth(next.getUTCMonth() + 1); const nm = next.toISOString().slice(0, 10); days = Math.ceil((new Date(`${nm}T12:00:00Z`).getTime() - new Date(`${start}T12:00:00Z`).getTime()) / 86_400_000 / 7) * 7; }
-  const end = addDaysYmd(start, days);
-  const q = useQuery({ queryKey: ["calendar", start, end], queryFn: async () => unwrap(await supabaseBrowser().from("follow_ups").select("id, type, scheduled_at, status, lead_id, priority, leads(full_name)").eq("status", "PENDING").gte("scheduled_at", istStart(start).toISOString()).lt("scheduled_at", istStart(end).toISOString()).order("scheduled_at").limit(1000)) as any[] });
+  const end = addDaysYmd(start, days); const { scope } = useScope();
+  const q = useQuery({ queryKey: ["calendar", scope, start, end], queryFn: async () => unwrap(await withScope(supabaseBrowser().from("follow_ups").select(`id, type, scheduled_at, status, lead_id, priority, leads${scope === "ALL" ? "" : "!inner"}(full_name, is_synthetic)`), scope, "leads.is_synthetic").eq("status", "PENDING").gte("scheduled_at", istStart(start).toISOString()).lt("scheduled_at", istStart(end).toISOString()).order("scheduled_at").limit(1000)) as any[] });
   const byDay = new Map<string, any[]>(); (q.data ?? []).forEach((f) => { const k = istYmd(f.scheduled_at); byDay.set(k, [...(byDay.get(k) ?? []), f]); });
   const step = (n: number) => setAnchor(mode === "month" ? (() => { const d = new Date(`${anchor.slice(0, 7)}-15T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); })() : addDaysYmd(anchor, n * (mode === "week" ? 7 : 1)));
   const L = `/${role === "ADMIN" ? "admin" : "counsellor"}/leads`; const today = istYmd();

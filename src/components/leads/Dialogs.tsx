@@ -7,10 +7,14 @@ import { useToast } from "@/components/ui/toast";
 import { api, useAssign, useInvalidateCrm, useUpdateLead } from "@/hooks/useLeadActions";
 import { CLOSURE_REASONS, STAGE_MAP, type Stage } from "@/lib/constants";
 import { useRpc } from "@/hooks/useData";
+import { useScope } from "@/hooks/useScope";
 import { cn } from "@/lib/utils";
 
-export interface TeamRow { id: string; full_name: string; email: string; phone: string | null; is_active: boolean; is_available: boolean; daily_capacity: number; assigned_today: number; total_assigned: number; uncontacted: number; followups_due: number; overdue: number; interested: number; qualified: number; applications: number; confirmed: number }
-export const useTeam = (enabled = true) => useRpc<TeamRow[]>(["team", "snapshot"], "crm_team_snapshot", {}, enabled);
+export interface TeamRow { id: string; full_name: string; email: string; phone: string | null; is_active: boolean; is_available: boolean; daily_capacity: number; assigned_today: number; assigned_today_production?: number; assigned_today_test?: number; total_assigned: number; uncontacted: number; followups_due: number; overdue: number; interested: number; qualified: number; applications: number; confirmed: number }
+export const useTeam = (enabled = true) => {
+  const { scope } = useScope();
+  return useRpc<TeamRow[]>(["team", "snapshot", scope], "crm_team_snapshot", { p_scope: scope }, enabled);
+};
 
 /** Assign one or many leads. Shows each counsellor's live workload; unavailable/deactivated counsellors cannot be chosen. */
 export function AssignDialog({ open, onOpenChange, leadIds, onDone, reassign }: { open: boolean; onOpenChange: (o: boolean) => void; leadIds: string[]; onDone?: () => void; reassign?: boolean }) {
@@ -34,7 +38,7 @@ export function AssignDialog({ open, onOpenChange, leadIds, onDone, reassign }: 
                     <input type="checkbox" className="h-4 w-4 accent-[#F58220]" checked={on} disabled={off} onChange={() => toggle(t.id)} />
                     <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t.full_name}{off && <span className="ml-2 text-[11px] font-medium text-warn">Unavailable</span>}</span>
                       <span className="block text-xs text-app-muted">{t.total_assigned} assigned · {t.uncontacted} uncontacted · {t.overdue} overdue</span></span>
-                    <span className={cn("text-right text-[11px] font-semibold", full ? "text-danger" : "text-app-muted")}>{t.assigned_today}/{t.daily_capacity}<br /><span className="font-normal">today</span></span>
+                    <span className={cn("text-right text-[11px] font-semibold", full ? "text-danger" : "text-app-muted")}>{t.assigned_today}/{t.daily_capacity}<br /><span className="font-normal">today{(t.assigned_today_test ?? 0) > 0 && t.assigned_today_production !== undefined && t.assigned_today === t.assigned_today_production ? ` · +${t.assigned_today_test} test` : ""}</span></span>
                   </label>
                 </li>
               );

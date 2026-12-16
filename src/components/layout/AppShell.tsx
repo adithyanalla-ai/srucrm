@@ -14,6 +14,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { Input, Skeleton } from "@/components/ui/primitives";
 import { Badge } from "@/components/ui/badges";
 import { useToast } from "@/components/ui/toast";
+import { SCOPES, SCOPE_LABEL, ScopeProvider, useScope, withScope, type Scope } from "@/hooks/useScope";
+import { FlaskConical } from "lucide-react";
 
 function isActive(item: NavItem, path: string, sp: URLSearchParams) {
   const [p, q] = item.href.split("?");
@@ -59,12 +61,12 @@ function NavList({ groups, collapsed, onNavigate }: { groups: NavGroup[]; collap
 
 function GlobalSearch({ base }: { base: string }) {
   const [q, setQ] = useState(""); const [open, setOpen] = useState(false); const router = useRouter(); const box = useRef<HTMLDivElement>(null);
-  const term = q.trim();
+  const term = q.trim(); const { scope } = useScope();
   const { data, isFetching } = useQuery({
-    queryKey: ["global-search", term], enabled: term.length >= 2,
+    queryKey: ["global-search", scope, term], enabled: term.length >= 2,
     queryFn: async () => {
       const safe = term.replace(/[%,()]/g, " ");
-      return unwrap(await supabaseBrowser().from("leads").select("id, lead_code, full_name, mobile, programme, stage").or(`full_name.ilike.%${safe}%,mobile.ilike.%${safe.replace(/\D/g, "") || safe}%,lead_code.ilike.%${safe}%`).limit(8)) as any[];
+      return unwrap(await withScope(supabaseBrowser().from("leads").select("id, lead_code, full_name, mobile, programme, stage, is_synthetic").is("deleted_at", null), scope).or(`full_name.ilike.%${safe}%,mobile.ilike.%${safe.replace(/\D/g, "") || safe}%,lead_code.ilike.%${safe}%`).limit(8)) as any[];
     },
   });
   useEffect(() => { const h = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, []);
@@ -93,7 +95,13 @@ function GlobalSearch({ base }: { base: string }) {
 function NotificationBell({ base }: { base: string }) {
   const [open, setOpen] = useState(false); const qc = useQueryClient(); const router = useRouter(); const ref = useRef<HTMLDivElement>(null); const { toast } = useToast();
   const { data: counts } = useNavCounts();
-  const { data } = useQuery({ queryKey: ["notifications", "bell"], enabled: open, queryFn: async () => unwrap(await supabaseBrowser().from("notifications").select("*").order("created_at", { ascending: false }).limit(12)) as Notification[] });
+  const { scope } = useScope();
+  const { data } = useQuery({ queryKey: ["notifications", "bell", scope], enabled: open, queryFn: async () => {
+    const f = scope === "TEST" ? true : scope === "ALL" ? null : false;
+    // system notifications (no lead) are shown in every scope; lead notifications follow the lead's scope
+    const rows = unwrap(await supabaseBrowser().from("notifications").select("*, leads(is_synthetic)").order("created_at", { ascending: false }).limit(40)) as (Notification & { leads?: { is_synthetic: boolean } | null })[];
+    return rows.filter((n) => f === null || !n.lead_id || n.leads?.is_synthetic === f).slice(0, 12);
+  } });
   useEffect(() => { const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, []);
   const unread = counts?.unread_notifications ?? 0;
   const markAll = async () => { const { error } = await supabaseBrowser().rpc("crm_mark_notifications_read", { p_ids: null }); if (error) toast("error", error.message); qc.invalidateQueries({ queryKey: ["notifications"] }); qc.invalidateQueries({ queryKey: ["nav-counts"] }); };
@@ -118,6 +126,28 @@ function NotificationBell({ base }: { base: string }) {
           <Link href={`${base}/notifications`} onClick={() => setOpen(false)} className="block border-t border-app-border px-3 py-2 text-center text-xs font-semibold text-brand-red hover:bg-slate-50">View all notifications</Link>
         </div>
       )}
+    </div>
+  );
+}
+
+function ScopeSwitcher() {
+  const { scope, setScope } = useScope();
+  return (
+    <label className={cn("hidden items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold md:inline-flex", scope === "PRODUCTION" ? "border-app-border bg-white text-slate-600" : "border-brand-orange bg-orange-50 text-[#B45309]")}>
+      <FlaskConical className="h-3.5 w-3.5" aria-hidden /><span className="sr-only">Lead data</span>
+      <select aria-label="Lead data scope" value={scope} onChange={(e) => setScope(e.target.value as Scope)} className="bg-transparent text-[11px] font-semibold outline-none">
+        {SCOPES.map((s) => <option key={s} value={s}>{SCOPE_LABEL[s]}</option>)}
+      </select>
+    </label>
+  );
+}
+function TestingBanner() {
+  const { scope, setScope } = useScope();
+  if (scope === "PRODUCTION") return null;
+  return (
+    <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-orange/40 bg-orange-50 px-4 py-1.5 text-xs font-semibold text-[#B45309]">
+      <span><FlaskConical className="mr-1 inline h-3.5 w-3.5" aria-hidden />Testing mode — {scope === "TEST" ? "showing test leads only" : "showing production AND test leads"}. Production work queues are not affected.</span>
+      <button onClick={() => setScope("PRODUCTION")} className="rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-brand-red shadow-sm hover:bg-slate-50">Back to production</button>
     </div>
   );
 }
@@ -165,6 +195,7 @@ function Shell({ profile, children }: { profile: Profile; children: React.ReactN
             <span className={cn("hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex", live === "live" ? "bg-green-50 text-ok" : "bg-amber-50 text-warn")} role="status" title={live === "live" ? "Receiving live updates" : "Reconnecting — changes will be reconciled automatically"}>
               {live === "live" ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}{live === "live" ? "Live" : live === "connecting" ? "Connecting" : "Reconnecting"}
             </span>
+            <ScopeSwitcher />
             <NotificationBell base={base} />
             <div className="flex items-center gap-2 border-l border-app-border pl-2 sm:pl-3">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-gradient text-xs font-bold text-white" aria-hidden>{initials(profile.full_name)}</span>
@@ -173,6 +204,7 @@ function Shell({ profile, children }: { profile: Profile; children: React.ReactN
             </div>
           </div>
         </header>
+        <TestingBanner />
         <main id="main" className={cn("mx-auto w-full max-w-[1500px] flex-1 px-3 py-5 sm:px-6", !admin && "pb-24 lg:pb-8")}>{children}</main>
         {!admin && (
           <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-app-border bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
@@ -188,4 +220,4 @@ function Shell({ profile, children }: { profile: Profile; children: React.ReactN
     </div>
   );
 }
-export function AppShell(props: { profile: Profile; children: React.ReactNode }) { return <Shell {...props} />; }
+export function AppShell(props: { profile: Profile; children: React.ReactNode }) { return <ScopeProvider><Shell {...props} /></ScopeProvider>; }

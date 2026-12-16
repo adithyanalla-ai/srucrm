@@ -7,10 +7,11 @@ import { api, useInvalidateCrm } from "@/hooks/useLeadActions";
 import { Button, Card, EmptyState, PageHeader, Skeleton } from "@/components/ui/primitives";
 import { cn, relativeTime } from "@/lib/utils";
 import type { Notification } from "@/lib/types";
+import { useScope } from "@/hooks/useScope";
 
 export function NotificationsView() {
-  const inv = useInvalidateCrm();
-  const q = useQuery({ queryKey: ["notifications", "list"], queryFn: async () => unwrap(await supabaseBrowser().from("notifications").select("*").order("created_at", { ascending: false }).limit(200)) as Notification[] });
+  const inv = useInvalidateCrm(); const { scope, flag } = useScope();
+  const q = useQuery({ queryKey: ["notifications", "list", scope], queryFn: async () => (unwrap(await supabaseBrowser().from("notifications").select("*, leads(is_synthetic)").order("created_at", { ascending: false }).limit(200)) as (Notification & { leads?: { is_synthetic: boolean } | null })[]).filter((n) => flag === null || !n.lead_id || n.leads?.is_synthetic === flag) as Notification[] });
   const mark = async (ids: string[] | null) => { await api("/api/notifications/read", "POST", { ids }); q.refetch(); inv(); };
   const unread = q.data?.filter((n) => !n.is_read).length ?? 0;
   return (

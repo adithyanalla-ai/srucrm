@@ -8,11 +8,13 @@ import { OutcomeBadge } from "@/components/ui/badges";
 import { Button, Card, EmptyState, PageHeader, Select, Skeleton } from "@/components/ui/primitives";
 import { OUTCOMES } from "@/lib/constants";
 import { duration, fmtDateTimeY } from "@/lib/utils";
+import { useScope } from "@/hooks/useScope";
 
 export function CallsView({ role }: { role: "ADMIN" | "COUNSELLOR" }) {
-  const [page, setPage] = useState(0); const [outcome, setOutcome] = useState(""); const [who, setWho] = useState(""); const { data: dir } = useDirectory();
-  const q = useQuery({ queryKey: ["calls", page, outcome, who], placeholderData: keepPreviousData, queryFn: async () => {
-    let b: any = supabaseBrowser().from("call_logs").select("*, leads(id, full_name)", { count: "exact" }).order("called_at", { ascending: false }).range(page * 50, page * 50 + 49);
+  const [page, setPage] = useState(0); const [outcome, setOutcome] = useState(""); const [who, setWho] = useState(""); const { data: dir } = useDirectory(); const { scope, flag } = useScope();
+  const q = useQuery({ queryKey: ["calls", scope, page, outcome, who], placeholderData: keepPreviousData, queryFn: async () => {
+    let b: any = supabaseBrowser().from("call_logs").select(`*, leads${flag === null ? "" : "!inner"}(id, full_name, is_synthetic)`, { count: "exact" }).order("called_at", { ascending: false }).range(page * 50, page * 50 + 49);
+    if (flag !== null) b = b.eq("leads.is_synthetic", flag);
     if (outcome) b = b.eq("outcome", outcome); if (who) b = b.eq("counsellor_id", who);
     const r = await b; if (r.error) throw new Error(r.error.message); return { rows: r.data as any[], total: r.count ?? 0 }; } });
   const L = `/${role === "ADMIN" ? "admin" : "counsellor"}/leads`;

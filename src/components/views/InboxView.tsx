@@ -9,11 +9,12 @@ import { useToast } from "@/components/ui/toast";
 import { Badge } from "@/components/ui/badges";
 import { Button, Card, EmptyState, PageHeader, Skeleton, Textarea } from "@/components/ui/primitives";
 import { cn, fmtDateTimeY, relativeTime, waHref } from "@/lib/utils";
+import { useScope } from "@/hooks/useScope";
 
 export function InboxView({ role }: { role: "ADMIN" | "COUNSELLOR" }) {
   const [sel, setSel] = useState<string | null>(null); const [text, setText] = useState(""); const [sending, setSending] = useState(false);
-  const inv = useInvalidateCrm(); const { toast } = useToast(); const end = useRef<HTMLDivElement>(null);
-  const convs = useQuery({ queryKey: ["wa", "conversations"], queryFn: async () => unwrap(await supabaseBrowser().from("whatsapp_conversations").select("*, leads(id, full_name, assigned_to)").order("last_message_at", { ascending: false, nullsFirst: false }).limit(200)) as any[] });
+  const { scope, flag } = useScope(); const inv = useInvalidateCrm(); const { toast } = useToast(); const end = useRef<HTMLDivElement>(null);
+  const convs = useQuery({ queryKey: ["wa", "conversations", scope], queryFn: async () => (unwrap(await supabaseBrowser().from("whatsapp_conversations").select("*, leads(id, full_name, assigned_to, is_synthetic)").order("last_message_at", { ascending: false, nullsFirst: false }).limit(200)) as any[]).filter((c) => flag === null || !c.leads || c.leads.is_synthetic === flag) });
   const msgs = useQuery({ queryKey: ["wa", "messages", sel], enabled: !!sel, queryFn: async () => unwrap(await supabaseBrowser().from("whatsapp_messages").select("*").eq("conversation_id", sel!).order("created_at").limit(500)) as any[] });
   const cur = convs.data?.find((c) => c.id === sel);
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [msgs.data?.length]);
