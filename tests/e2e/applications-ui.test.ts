@@ -256,8 +256,26 @@ describe.skipIf(!RUN)("website lead ingestion → CRM (real route, real PostgRES
     expect(await n("select count(*)::int n from public.lead_enquiries e join public.leads l on l.id=e.lead_id where l.full_name='Retry Student'")).toBe(1);
   });
 
+  it("outbox recovery: enqueued through PostgREST as anon while the CRM app is 'down', ingested once by the retry job with consent preserved; a later direct delivery or replay creates nothing new", async () => {
+    await adm("create schema if not exists vault"); await adm("create table if not exists vault.secrets_store (name text, decrypted_secret text, created_at timestamptz default now(), updated_at timestamptz default now())");
+    await adm("create or replace view vault.decrypted_secrets as select * from vault.secrets_store"); await adm("delete from vault.secrets_store where name='website_outbox_secret'"); await adm("insert into vault.secrets_store(name, decrypted_secret) values ('website_outbox_secret','e2e-outbox-secret-0123456789abcdef')");
+    const rpc = (secret: string, id: string, p: object) => fetch(`${rest.url}/rpc/crm_website_outbox_enqueue`, { method: "POST", headers: { "content-type": "application/json", apikey: jwt({ role: "anon" }), authorization: `Bearer ${jwt({ role: "anon" })}` }, body: JSON.stringify({ p_secret: secret, p_event_id: id, p_event_type: "admission_enquiry", p_payload: p }) });
+    const body = sub("web-outbox-001", { student_name: "Outbox Student", mobile_number: "+919000044444", email: "outbox@example.test", consent_text: "I agree to be contacted about admissions.", consent_text_version: "2026-12-v2" });
+    expect((await rpc("wrong-secret-wrong-secret-wrong", "web-outbox-001", body)).status).toBeGreaterThanOrEqual(400); expect(await leads("Outbox Student")).toHaveLength(0);
+    expect(await (await rpc("e2e-outbox-secret-0123456789abcdef", "web-outbox-001", body)).json()).toBe("queued"); expect(await (await rpc("e2e-outbox-secret-0123456789abcdef", "web-outbox-001", body)).json()).toBe("exists");
+    expect(await leads("Outbox Student")).toHaveLength(0);                                   // nothing is a lead until the retry job delivers it
+    const run = () => fetch(base + "/api/cron/webhook-retries", { method: "POST", headers: { authorization: "Bearer test-cron-secret-0123456789abcdef0123456789" } });
+    expect((await run()).status).toBe(200); const L = await leads("Outbox Student"); expect(L).toHaveLength(1);
+    expect(L[0]).toMatchObject({ stage: "NEW_LEAD", acquisition_source: "WEBSITE", consent_given: true, source_detail: "SRU Admissions Website" });
+    expect((await adm("select consent_text, consent_version, given from public.consent_records where lead_id=$1", [L[0].id]))[0]).toMatchObject({ consent_text: "I agree to be contacted about admissions.", consent_version: "2026-12-v2", given: true });
+    expect((await adm("select status from public.webhook_events where external_event_id='web-outbox-001'"))[0].status).toBe("PROCESSED");
+    expect((await (await post(body)).json() as any).duplicate).toBe(true);                    // the CRM app comes back and the website retries the same submission
+    expect((await run()).status).toBe(200);
+    expect(await leads("Outbox Student")).toHaveLength(1); expect(await n("select count(*)::int n from public.lead_enquiries e join public.leads l on l.id=e.lead_id where l.full_name='Outbox Student'")).toBe(1);
+  });
+
   it("test/production separation: website leads are production data (not synthetic) so they appear in production scope only", async () => {
-    expect(await n("select count(*)::int n from public.leads where full_name in ('Web Student','Auto Student','Retry Student') and is_synthetic")).toBe(0);
+    expect(await n("select count(*)::int n from public.leads where full_name in ('Web Student','Auto Student','Retry Student','Outbox Student') and is_synthetic")).toBe(0);
   });
 });
 

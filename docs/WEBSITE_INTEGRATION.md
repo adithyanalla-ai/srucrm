@@ -9,6 +9,12 @@ student browser ──▶ sruraipur.vercel.app  /api/leads  (website SERVER)
 * The CRM token lives only on the website's server (`CRM_LEAD_TOKEN`); nothing secret reaches a browser, and the website never writes to CRM tables.
 * Both stores get the same `submission_id`. The CRM stores the raw event first (`webhook_events`, unique on provider + id) and the lead is unique on
   (`WEBSITE`, `submission_id`), so retries, double delivery or a Formspree webhook copy can never create a second lead or enquiry.
+* **Outbox (migration 0022):** if the CRM web app cannot take an enquiry (network error, 5xx, 401/403/408/429), the website server enqueues the unchanged payload (same
+  `submission_id`, consent text and version) into the CRM *database* via `crm_website_outbox_enqueue` (anon role + a Vault secret; it can only add one event and returns
+  `queued`/`exists`). The existing retry job (every 5 min, atomic claim, back-off capped at 6 h, 48 attempts ≈ 10 days for website events) then ingests it through
+  `crm_ingest_lead`. A 4xx validation rejection is not queued (it would never succeed). If a later direct delivery of the same submission arrives, the CRM reports a duplicate.
+* Residual risk: Formspree accepted **and** both the CRM web app **and** its database were unreachable. That is logged (`lead.partial_delivery`/`lead.outbox_failed`, no personal data);
+  the record is still in Formspree and can be imported. The optional Formspree webhook (`/api/webhooks/formspree`, duplicate-safe) could backfill such gaps if your plan supports it — not relied on.
 * The student sees "received" only if at least one durable store (CRM or Formspree) accepted the enquiry. A partial failure is logged as `lead.partial_delivery`
   (submission id only) and recovered by the CRM retry job (`/api/cron/webhook-retries`, Supabase Cron) when the CRM had stored the event but failed to process it.
 * Formspree's own webhook (`/api/webhooks/formspree`) is **optional** and not part of this path. It is duplicate-safe (same submission id) if you later enable it as a safety net.
@@ -17,6 +23,11 @@ student browser ──▶ sruraipur.vercel.app  /api/leads  (website SERVER)
 New lead → `NEW_LEAD`, acquisition source Website (or Meta only for paid Meta UTM clicks), `source_detail = SRU Admissions Website` (migration 0021), campaign = `utm_campaign`,
 UTMs/landing URL on the enquiry, consent recorded exactly as submitted (never inferred), admin notification, auto-assignment only when enabled (capacity-free round robin).
 Same student again (mobile / email with a similar name) → one lead, a new repeat enquiry, original source/owner/status untouched. A different name on the same mobile → separate lead flagged for review.
+
+## Outbox set-up (CRM side, once)
+1. Apply `0022_website_outbox_recovery.sql`, then in Supabase SQL Editor create the shared secret (generate 32+ random characters; do not reuse another secret):
+   `select vault.create_secret('<random 32+ char value>', 'website_outbox_secret');` — then run `docs/sql/verify_0022.sql` (all four rows must be true).
+2. Website project env (names only): `CRM_OUTBOX_URL` (the Supabase project URL), `CRM_OUTBOX_ANON_KEY` (the public anon key), `CRM_OUTBOX_SECRET` (same value as the vault secret). Redeploy the website.
 
 ## Environment variables (names only)
 CRM (Vercel project for https://eject-sru.vercel.app): `WEBSITE_INGEST_TOKEN`, optional `WEBSITE_WEBHOOK_SECRET`, `NEXT_PUBLIC_APP_URL=https://eject-sru.vercel.app`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, optional `WEBSITE_URL`.

@@ -54,7 +54,7 @@ beforeAll(async () => {
 }, 180_000);
 afterAll(async () => { await db?.stop(); });
 
-describe("function privilege inventory (all migrations 0001–0017)", () => {
+describe("function privilege inventory (all migrations)", () => {
   const inventory = async () => (await db.admin.query(`
     select p.oid::regprocedure::text as sig, p.proname,
            has_function_privilege('anon', p.oid, 'execute') as anon,
@@ -66,9 +66,14 @@ describe("function privilege inventory (all migrations 0001–0017)", () => {
        and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')`)).rows as { sig: string; proname: string; anon: boolean; auth: boolean; svc: boolean; public_exec: boolean }[];
   const norm = (s: string) => s.replace(/^public\./, "").replace(/public\./g, "").replace(/timestamp with time zone/g, "timestamptz").replace(/, /g, ",");
 
-  it("no function is executable by anon or PUBLIC", async () => {
-    const bad = (await inventory()).filter((f) => f.anon || f.public_exec).map((f) => f.sig);
+  // The ONE reviewed exception (migration 0022): the website has no privileged credential, so its outbox fallback may only ENQUEUE through this single
+  // secret-guarded function (Vault secret website_outbox_secret). Anything else executable by anon/PUBLIC still fails this test.
+  const ANON_ALLOWED = ["crm_website_outbox_enqueue(text,text,text,jsonb)"];
+  it("no function is executable by anon or PUBLIC (except the single reviewed website outbox enqueue)", async () => {
+    const bad = (await inventory()).filter((f) => (f.anon || f.public_exec) && !ANON_ALLOWED.includes(norm(f.sig))).map((f) => f.sig);
     expect(bad).toEqual([]);
+    const outbox = (await inventory()).find((f) => norm(f.sig) === ANON_ALLOWED[0]);
+    if (outbox) { expect(outbox.anon).toBe(true); expect(outbox.public_exec).toBe(false); expect(outbox.auth).toBe(false); expect(outbox.svc).toBe(false); }
   });
   it("authenticated can execute exactly the documented RPC allowlist (minimum privilege, no blanket grants)", async () => {
     const got = (await inventory()).filter((f) => f.auth).map((f) => norm(f.sig)).sort();

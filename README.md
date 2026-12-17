@@ -20,7 +20,7 @@ Stack: Next.js 15 (App Router) · React 19 · TypeScript · Tailwind · TanStack
 | Writes | Browser → `/api/*` route → the user's own session → `SECURITY DEFINER` function that re-checks role, ownership, version and business rules. Clients have **SELECT-only** table grants. |
 | Real-time | Postgres change events only *invalidate* queries; the UI re-reads from the DB. A reconnect triggers a full refresh, and a failed save always shows an error and re-reads real state. |
 | Concurrency | `leads.version` optimistic locking → a stale update returns HTTP 409 and the UI refreshes. Assignments take ordered row locks (no deadlocks). |
-| Ingestion | Raw webhook is stored first (`webhook_events`, unique per provider event id), then processed by one idempotent, de-duplicating SQL core. Failures retry with back-off via `/api/cron/webhook-retries` every 5 minutes (8 attempts). |
+| Ingestion | Raw webhook is stored first (`webhook_events`, unique per provider event id), then processed by one idempotent, de-duplicating SQL core. Failures retry with back-off via `/api/cron/webhook-retries` every 5 minutes (8 attempts; 48 / about 10 days for website enquiries). |
 | Dedupe | Match by mobile, then email, within the admission year. Different names on a shared parent phone/email are **never auto-merged** — they land in *Duplicate Review*. The first acquisition source and every touchpoint are kept. |
 | History | `audit_logs`, `lead_status_history`, `lead_activities`, `lead_notes` are append-only (DB trigger). |
 | Time | Everything is shown and bucketed in **Asia/Kolkata**. |
@@ -108,7 +108,7 @@ Official API only (no scraping). Webhook `https://<crm>/api/webhooks/whatsapp` w
 
 Marketing-analytics sync (`0 */6 * * *`) and daily reports (`0 0 * * *`) are **not scheduled**: no such functionality exists in the code yet. Add a job when it does.
 Leads, WhatsApp, status changes and notifications stay event-driven (webhooks + Supabase Realtime); cron only handles time-based work.
-Security: endpoints require `Authorization: Bearer $CRON_SECRET`; the secret and app URL live in Supabase Vault, never in git. Each run takes an advisory lock, is logged in `cron_job_runs`, reminders are de-duplicated by flags + notification keys, retried webhooks are claimed atomically and capped at 8 attempts.
+Security: endpoints require `Authorization: Bearer $CRON_SECRET`; the secret and app URL live in Supabase Vault, never in git. Each run takes an advisory lock, is logged in `cron_job_runs`, reminders are de-duplicated by flags + notification keys, retried webhooks are claimed atomically and capped at 8 attempts (48 for website enquiries).
 
 ### Activation steps
 1. Vercel → Project → Settings → Environment Variables: set `CRON_SECRET` (`openssl rand -hex 32`) and redeploy.

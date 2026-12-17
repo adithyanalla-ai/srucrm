@@ -20,6 +20,8 @@ export function bearerOk(header: string | null, token: string | undefined): bool
 
 export type Provider = "META_LEADS" | "WEBSITE" | "FORMSPREE" | "WHATSAPP" | "AI_CALLING";
 const MAX_ATTEMPTS = 8;
+// Student enquiries must not be abandoned after a few hours of CRM downtime: ~10 days of retries (back-off is capped at 6 h) before an administrator is alerted.
+const maxAttempts = (provider: Provider) => (provider === "WEBSITE" || provider === "FORMSPREE" ? 48 : MAX_ATTEMPTS);
 const backoffMs = (n: number) => Math.min(6 * 3_600_000, 60_000 * 2 ** Math.min(n, 9));
 
 /**
@@ -44,7 +46,7 @@ export async function finishEvent(id: string, provider: Provider, outcome: { ok:
     await db.from("integration_settings").update({ last_event_at: now, last_success_at: now, last_error: null }).eq("provider", provider);
   } else {
     const attempts = outcome.attempts + 1;
-    await db.from("webhook_events").update({ status: "FAILED", attempts, error: outcome.error.slice(0, 1000), next_retry_at: attempts >= MAX_ATTEMPTS ? null : new Date(Date.now() + backoffMs(attempts)).toISOString() }).eq("id", id);
+    await db.from("webhook_events").update({ status: "FAILED", attempts, error: outcome.error.slice(0, 1000), next_retry_at: attempts >= maxAttempts(provider) ? null : new Date(Date.now() + backoffMs(attempts)).toISOString() }).eq("id", id);
     await db.from("integration_settings").update({ last_event_at: now, last_error: outcome.error.slice(0, 500), last_error_at: now, status: "CONNECTION_ERROR" }).eq("provider", provider).eq("status", "CONNECTED");
     await db.from("integration_settings").update({ last_event_at: now, last_error: outcome.error.slice(0, 500), last_error_at: now }).eq("provider", provider).neq("status", "CONNECTED");
   }

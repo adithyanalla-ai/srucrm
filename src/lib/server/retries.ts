@@ -9,7 +9,7 @@ import { websiteLeadSchema } from "@/lib/schemas";
 const BATCH = 50;
 
 /**
- * Retries FAILED webhook events whose back-off has elapsed (attempt cap + back-off live in finishEvent: 8 attempts).
+ * Retries FAILED webhook events whose back-off has elapsed (attempt cap + back-off live in finishEvent: 8 attempts; 48 for website/Formspree enquiries).
  * Events are claimed atomically in the database (`crm_claim_failed_webhooks`: FOR UPDATE SKIP LOCKED + a 10-minute lease), so
  * overlapping runs never process one event twice; processing is idempotent on the provider event id, so duplicate leads cannot be created.
  */
