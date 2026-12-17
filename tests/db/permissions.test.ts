@@ -32,6 +32,7 @@ const AUTHENTICATED_ALLOWLIST = [
   // 0015 scope-aware sidebar counts and team snapshot
   "crm_nav_counts(text)", "crm_team_snapshot(text)",
   // 0016 unrestricted distribution
+  "crm_lead_delete_preview(uuid[],text)", "crm_lead_delete_execute(uuid[],text,text,boolean,text)",
   "crm_distribute_unassigned_preview(text)", "crm_distribute_unassigned_chunk(uuid[],uuid[],integer)",
   // 0011 bulk import: every one starts with _require_admin()
   "crm_import_create_batch(jsonb)", "crm_import_stage_raw(uuid,jsonb)", "crm_import_configure(uuid,jsonb)", "crm_import_rows_page(uuid,integer,integer,text,boolean)",
@@ -49,7 +50,7 @@ beforeAll(async () => {
 }, 180_000);
 afterAll(async () => { await db?.stop(); });
 
-describe("function privilege inventory (all migrations 0001–0016)", () => {
+describe("function privilege inventory (all migrations 0001–0017)", () => {
   const inventory = async () => (await db.admin.query(`
     select p.oid::regprocedure::text as sig, p.proname,
            has_function_privilege('anon', p.oid, 'execute') as anon,

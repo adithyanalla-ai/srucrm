@@ -10,6 +10,8 @@ import { useToast } from "@/components/ui/toast";
 import { Badge, OutcomeBadge, PriorityBadge, SourceBadge, StageBadge } from "@/components/ui/badges";
 import { Button, Card, EmptyState, ErrorState, Field, Input, Select, Skeleton, Textarea } from "@/components/ui/primitives";
 import { Tabs } from "@/components/ui/tabs";
+import { DeleteLeadsDialog } from "./DeleteLeadsDialog";
+import { useRouter } from "next/navigation";
 import { AssignDialog, ClosureDialog, VerifyAdmissionDialog } from "./Dialogs";
 import { FOLLOW_UP_TYPES, FOLLOW_UP_TYPE_MAP, OUTCOMES, PRIORITIES, isClosed, STAGE_MAP, type CallOutcome, type FollowUpType, type Priority, type Stage } from "@/lib/constants";
 import type { Activity, FollowUp, Lead } from "@/lib/types";
@@ -31,7 +33,7 @@ const defaultFollowUp = () => { const d = new Date(Date.now() + 24 * 3_600_000);
 
 export function LeadDetail({ id, role }: { id: string; role: "ADMIN" | "COUNSELLOR" }) {
   const admin = role === "ADMIN"; const { data: lead, isLoading, error, refetch } = useLead(id); const { data: dir } = useDirectory();
-  const [tab, setTab] = useState<Tab>("overview"); const [assign, setAssign] = useState(false); const [verify, setVerify] = useState(false);
+  const [tab, setTab] = useState<Tab>("overview"); const [assign, setAssign] = useState(false); const [verify, setVerify] = useState(false); const [del, setDel] = useState(false); const router = useRouter();
   const inv = useInvalidateCrm(); const { toast } = useToast();
   if (isLoading) return <div className="space-y-3 p-5"><Skeleton className="h-8 w-1/2" /><Skeleton className="h-24 w-full" /><Skeleton className="h-64 w-full" /></div>;
   if (error) return <div className="p-5"><ErrorState message={(error as Error).message} onRetry={() => refetch()} /></div>;
@@ -51,6 +53,7 @@ export function LeadDetail({ id, role }: { id: string; role: "ADMIN" | "COUNSELL
             {lead.email && <a href={`mailto:${lead.email}`} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-app-border bg-white px-3 text-sm font-semibold"><Mail className="h-4 w-4" />Email</a>}
             {admin && <Button onClick={() => setAssign(true)}><UserPlus className="h-4 w-4" />{lead.assigned_to ? "Reassign" : "Assign"}</Button>}
             {admin && lead.stage === "ADMISSION_PROCESSING" && <Button variant="primary" onClick={() => setVerify(true)}><ShieldCheck className="h-4 w-4" />Verify admission</Button>}
+            {admin && <Button className="border-danger text-danger hover:bg-red-50" onClick={() => setDel(true)}><Trash2 className="h-4 w-4" />Delete lead</Button>}
             {admin && closed && <Button onClick={reopen}><RotateCcw className="h-4 w-4" />Reopen</Button>}
           </div>
         </div>
@@ -68,6 +71,7 @@ export function LeadDetail({ id, role }: { id: string; role: "ADMIN" | "COUNSELL
         {tab === "attribution" && <Attribution id={id} lead={lead} />}
         {tab === "assignment" && <AssignmentHistory id={id} />}
       </div>
+      {admin && del && <DeleteLeadsDialog open onOpenChange={(o) => !o && setDel(false)} leadIds={[id]} onDone={() => { setDel(false); router.refresh(); }} />}
       {admin && <AssignDialog open={assign} onOpenChange={setAssign} leadIds={[id]} reassign={!!lead.assigned_to} />}
       {verify && <VerifyAdmissionDialog open onOpenChange={setVerify} leadId={id} name={lead.full_name} />}
     </div>

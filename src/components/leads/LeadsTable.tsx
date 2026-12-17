@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Phone, MessageCircle, Plus, Search, SlidersHorizontal, Upload, UserPlus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Phone, MessageCircle, Plus, Search, SlidersHorizontal, Trash2, Upload, UserPlus, X } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useDirectory, nameOf } from "@/hooks/useData";
 import { applyLeadFilters, filtersFromParams, paramsFromFilters, SORTABLE, SYSTEM_VIEWS, type LeadFilters } from "@/lib/leadQuery";
 import { Button, Card, EmptyState, ErrorState, Input, Select, Skeleton } from "@/components/ui/primitives";
 import { PriorityBadge, SourceBadge, StageBadge } from "@/components/ui/badges";
 import { AssignDialog, StageSelect } from "./Dialogs";
+import { DeleteLeadsDialog } from "./DeleteLeadsDialog";
 import { ManualLeadDialog } from "./ManualLeadDialog";
 import { INDIAN_STATES, PROGRAMMES, SOURCES, STAGES } from "@/lib/constants";
 import type { Lead } from "@/lib/types";
@@ -41,7 +42,7 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
   const admin = role === "ADMIN"; const router = useRouter(); const path = usePathname(); const sp = useSearchParams();
   const f = useMemo(() => ({ ...filtersFromParams(new URLSearchParams(sp.toString())), ...fixed }), [sp, fixed]);
   const [qText, setQText] = useState(f.q ?? ""); const [showFilters, setShowFilters] = useState(false);
-  const [sel, setSel] = useState<Set<string>>(new Set()); const [assignOpen, setAssignOpen] = useState(false); const [manual, setManual] = useState(false);
+  const [sel, setSel] = useState<Set<string>>(new Set()); const [delIds, setDelIds] = useState<string[] | null>(null); const [assignOpen, setAssignOpen] = useState(false); const [manual, setManual] = useState(false);
   const { scope } = useScope(); const { data: dir } = useDirectory(); const counsellors = (dir ?? []).filter((d) => d.role === "COUNSELLOR");
   const { data, isLoading, isFetching, error, refetch } = useLeadList(f, base);
   const base_ = `${path}`;
@@ -66,7 +67,7 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
     { id: "last_contacted_at", header: "Last contact", cell: ({ row }) => <span className="text-xs text-app-muted" title={fmtDateTime(row.original.last_contacted_at)}>{row.original.last_contacted_at ? relativeTime(row.original.last_contacted_at) : "Never"}</span> },
     { id: "next_follow_up_at", header: "Next follow-up", cell: ({ row }) => { const v = row.original.next_follow_up_at; const late = v && new Date(v) < new Date(); return <span className={cn("text-xs", late ? "font-semibold text-danger" : "text-app-muted")}>{v ? fmtDateTime(v) : "—"}</span>; } },
     { id: "created_at", header: "Created", cell: ({ row }) => <span className="text-xs text-app-muted" title={fmtDateTime(row.original.created_at)}>{relativeTime(row.original.created_at)}</span> },
-    { id: "act", header: "", enableSorting: false, cell: ({ row }) => row.original.mobile ? <div className="flex gap-1" onClick={(e) => e.stopPropagation()}><a aria-label={`Call ${row.original.full_name}`} href={telHref(row.original.mobile)} className="rounded-md p-1.5 text-success hover:bg-green-50"><Phone className="h-4 w-4" /></a><a aria-label={`WhatsApp ${row.original.full_name}`} target="_blank" rel="noreferrer" href={waHref(row.original.mobile)} className="rounded-md p-1.5 text-[#128C7E] hover:bg-green-50"><MessageCircle className="h-4 w-4" /></a></div> : null },
+    { id: "act", header: "", enableSorting: false, cell: ({ row }) => row.original.mobile || admin ? <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>{row.original.mobile && <><a aria-label={`Call ${row.original.full_name}`} href={telHref(row.original.mobile)} className="rounded-md p-1.5 text-success hover:bg-green-50"><Phone className="h-4 w-4" /></a><a aria-label={`WhatsApp ${row.original.full_name}`} target="_blank" rel="noreferrer" href={waHref(row.original.mobile)} className="rounded-md p-1.5 text-[#128C7E] hover:bg-green-50"><MessageCircle className="h-4 w-4" /></a></>}{admin && <button type="button" aria-label={`Delete lead ${row.original.full_name}`} title="Delete lead" onClick={() => setDelIds([row.original.id])} className="rounded-md p-1.5 text-danger hover:bg-red-50"><Trash2 className="h-4 w-4" /></button>}</div> : null },
   ], [admin, dir, sel, rows, allOnPage, hideAssignee]); // eslint-disable-line react-hooks/exhaustive-deps
   const table = useReactTable({ data: rows, columns, getCoreRowModel: getCoreRowModel(), manualPagination: true, manualSorting: true, getRowId: (r) => r.id });
 
@@ -106,7 +107,7 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
           </div>
         )}
         {admin && sel.size > 0 && (
-          <div className="mt-3 flex items-center justify-between rounded-lg bg-orange-50 px-3 py-2 text-sm"><span className="font-semibold">{sel.size} selected</span><div className="flex gap-2"><Button size="sm" onClick={() => setSel(new Set())}>Clear</Button><Button size="sm" variant="primary" onClick={() => setAssignOpen(true)}><UserPlus className="h-4 w-4" />Assign / distribute</Button></div></div>
+          <div className="mt-3 flex items-center justify-between rounded-lg bg-orange-50 px-3 py-2 text-sm"><span className="font-semibold">{sel.size} selected</span><div className="flex gap-2"><Button size="sm" onClick={() => setSel(new Set())}>Clear</Button><Button size="sm" variant="primary" onClick={() => setAssignOpen(true)}><UserPlus className="h-4 w-4" />Assign / distribute</Button><Button size="sm" className="border-danger text-danger hover:bg-red-50" onClick={() => setDelIds([...sel])}><Trash2 className="h-4 w-4" />Delete selected</Button></div></div>
         )}
       </Card>
 
@@ -147,6 +148,7 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
           </>
         )}
       </Card>
+      {admin && delIds && <DeleteLeadsDialog open onOpenChange={(o) => !o && setDelIds(null)} leadIds={delIds} onDone={() => setSel((s0) => { const n = new Set(s0); delIds.forEach((i) => n.delete(i)); return n; })} />}
       {admin && <AssignDialog open={assignOpen} onOpenChange={setAssignOpen} leadIds={[...sel]} onDone={() => setSel(new Set())} />}
       {admin && <ManualLeadDialog open={manual} onOpenChange={setManual} admin />}
     </div>
