@@ -2,8 +2,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, CloudOff, Save, Send } from "lucide-react";
-import { Button, Input } from "@/components/ui/primitives";
+import { ArrowLeft, ArrowRight, Check, CloudOff, Download, Save, Send, UserCheck } from "lucide-react";
+import { Button, Field, Input, Select } from "@/components/ui/primitives";
+import { Dialog } from "@/components/ui/overlay";
+import { Badge } from "@/components/ui/badges";
+import { useDirectory } from "@/hooks/useData";
+import { useScope } from "@/hooks/useScope";
+import { appHref } from "@/hooks/useApplications";
 import { useToast } from "@/components/ui/toast";
 import { api, useInvalidateCrm } from "@/hooks/useLeadActions";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -16,12 +21,41 @@ import { cn } from "@/lib/utils";
 
 type Val = string | boolean | string[];
 
-/** The six-step online application. Mirrors the printed form's sections; drafts autosave; submitting is idempotent and validated again on the server. */
-export function ApplicationWizard({ appId, initial, version, admin, onSubmitted }: { appId: string; initial: AppData; version: number; admin: boolean; onSubmitted?: () => void }) {
-  const { toast } = useToast(); const inv = useInvalidateCrm(); const router = useRouter();
-  const [data, setData] = useState<AppData>(initial); const [step, setStep] = useState(1); const [maxStep, setMaxStep] = useState(1);
+type Match = { id: string; lead_code: string; full_name: string; mobile: string | null; programme: string | null; application_id: string | null; reference_number: string | null; app_status: string | null };
+type Created = { created: boolean; duplicate: boolean; hidden?: boolean; matches?: Match[]; lead_id?: string; application?: { id: string; data_version?: number } };
+const digits10 = (v: unknown) => String(v ?? "").replace(/\D/g, "").slice(-10);
+
+/** Collects only what a student record needs (name + mobile) the first time a NEW student's draft is saved. */
+function IdentityDialog({ open, onClose, initial, admin, onConfirm, busy }: { open: boolean; onClose: () => void; initial: { full_name: string; mobile: string; email: string }; admin: boolean; busy: boolean; onConfirm: (v: { full_name: string; mobile: string; email: string; assign: string }) => void }) {
+  const [v, setV] = useState({ ...initial, assign: "auto" }); const { data: dir } = useDirectory(); const { scope } = useScope();
+  useEffect(() => { if (open) setV({ ...initial, assign: "auto" }); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const bad = { name: v.full_name.trim().length < 2, mobile: digits10(v.mobile).length !== 10 || !/^[6-9]/.test(digits10(v.mobile)), email: !!v.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email) };
+  const counsellors = (dir ?? []).filter((u) => u.role === "COUNSELLOR" && u.is_active !== false);
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()} title="Start saving this application" description="Add the student's name and mobile number. The student is registered in the CRM, with this application, when you continue." className="max-w-lg">
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!bad.name && !bad.mobile && !bad.email) onConfirm(v); }}>
+        <Field label="Student full name *"><Input autoFocus value={v.full_name} maxLength={120} onChange={(e) => setV({ ...v, full_name: e.target.value })} aria-invalid={bad.name && !!v.full_name || undefined} /></Field>
+        <Field label="Mobile number *"><Input inputMode="tel" value={v.mobile} maxLength={16} placeholder="10-digit mobile" onChange={(e) => setV({ ...v, mobile: e.target.value })} aria-invalid={bad.mobile && !!v.mobile || undefined} /></Field>
+        <Field label="Email (optional)"><Input type="email" value={v.email} maxLength={120} onChange={(e) => setV({ ...v, email: e.target.value })} /></Field>
+        {admin ? <Field label="Counsellor"><Select value={v.assign} onChange={(e) => setV({ ...v, assign: e.target.value })}><option value="auto">Assign automatically (distribution rules)</option><option value="none">Leave unassigned</option>{counsellors.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}</Select></Field>
+          : <p className="flex items-center gap-1.5 rounded-lg bg-slate-50 p-2.5 text-xs text-app-muted"><UserCheck className="h-3.5 w-3.5" />This student will be assigned to you.</p>}
+        {admin && scope === "TEST" && <p className="text-xs"><Badge tone="orange">TEST</Badge> <span className="text-app-muted">The student is created as test data and is excluded from Production.</span></p>}
+        <div className="flex justify-end gap-2 pt-1"><Button type="button" onClick={onClose} disabled={busy}>Cancel</Button><Button type="submit" variant="primary" loading={busy} disabled={bad.name || bad.mobile || bad.email}>Save and continue</Button></div>
+      </form>
+    </Dialog>
+  );
+}
+
+/** The six-step online application. Mirrors the printed form's sections; drafts autosave; submitting is idempotent and validated again on the server.
+ *  With appId = null (a NEW student) nothing exists yet: the student and application are created together by the first successful draft save. */
+export function ApplicationWizard({ appId: initialId, initial, version, admin, role, onSubmitted }: { appId: string | null; initial: AppData; version: number; admin: boolean; role?: "ADMIN" | "COUNSELLOR"; onSubmitted?: () => void }) {
+  const { toast } = useToast(); const inv = useInvalidateCrm(); const router = useRouter(); const { scope } = useScope(); const r = role ?? (admin ? "ADMIN" : "COUNSELLOR");
+  const [data, setData] = useState<AppData>(initial);
+  const [step, setStep] = useState(() => { if (typeof window === "undefined" || !initialId) return 1; const k = `app-step:${initialId}`; const v = Number(window.sessionStorage.getItem(k)); window.sessionStorage.removeItem(k); return v >= 1 && v <= 6 ? v : 1; });
+  const [maxStep, setMaxStep] = useState(initialId ? 6 : 1); const pendingStep = useRef(1);
   const [errors, setErrors] = useState<Problems>({}); const [saving, setSaving] = useState(false); const [submitting, setSubmitting] = useState(false); const [savedAt, setSavedAt] = useState<Date | null>(null); const [offlineErr, setOfflineErr] = useState(false);
-  const dirty = useRef<Set<string>>(new Set()); const ver = useRef(version); const dataRef = useRef(data); dataRef.current = data; const inflight = useRef(false);
+  const [identityOpen, setIdentityOpen] = useState(false); const [dup, setDup] = useState<Created | null>(null); const [creating, setCreating] = useState(false);
+  const dirty = useRef<Set<string>>(new Set()); const ver = useRef(version); const dataRef = useRef(data); dataRef.current = data; const idRef = useRef<string | null>(initialId); const chain = useRef<Promise<unknown>>(Promise.resolve());
   const pct = completionPercent(data);
 
   const districts = useQuery({ queryKey: ["lookup-districts", String(data.state ?? "")], staleTime: 300_000, queryFn: async () => {
@@ -41,32 +75,72 @@ export function ApplicationWizard({ appId, initial, version, admin, onSubmitted 
     setErrors((e) => { if (!e[name]) return e; const { [name]: _x, ...rest } = e; void _x; return rest; });
   }, []);
 
-  const save = useCallback(async (quiet = true): Promise<boolean> => {
-    if (inflight.current) return false; const keys = [...dirty.current]; if (!keys.length) return true;
-    inflight.current = true; setSaving(true);
+  /** Creates the student + application together (NEW student only). Returns the application id, or null when the user must act first (identity / duplicate). */
+  const createNow = useCallback(async (who: { full_name: string; mobile: string; email: string; assign: string }): Promise<string | null> => {
+    setCreating(true);
+    try {
+      const res = await api<Created>("/api/applications", "POST", {
+        method: "ONLINE", student: { full_name: who.full_name.trim(), mobile: who.mobile, email: who.email.trim() || undefined, programme: String(dataRef.current.programme_applied ?? "") || undefined, is_synthetic: admin && scope === "TEST" },
+        data: { ...dataRef.current, full_name: who.full_name.trim(), mobile: digits10(who.mobile), ...(who.email.trim() ? { email: who.email.trim() } : {}) },
+        assign_to: admin && who.assign !== "auto" && who.assign !== "none" ? who.assign : undefined, auto: admin && who.assign === "auto",
+      });
+      if (res.duplicate) { setIdentityOpen(false); setDup(res); return null; }
+      const id = res.application!.id; idRef.current = id; ver.current = (res.application!.data_version ?? 1) + 1; dirty.current.clear(); setIdentityOpen(false); inv();
+      toast("success", "Draft saved — the student was added to the CRM"); try { window.sessionStorage.setItem(`app-step:${id}`, String(pendingStep.current)); } catch { /* private mode */ } router.replace(appHref(r, id)); return id;
+    } catch (e) { toast("error", (e as Error).message); return null; } finally { setCreating(false); }
+  }, [admin, scope, inv, toast, router, r]);
+
+  const doSave = useCallback(async (quiet: boolean, interactive: boolean): Promise<boolean> => {
+    if (!idRef.current) { if (interactive) setIdentityOpen(true); return false; }        // a NEW student exists only after the user confirms name + mobile; autosave never registers anyone
+    const keys = [...dirty.current]; if (!keys.length) return true;
+    setSaving(true);
     try {
       const patch: AppData = {}; for (const k of keys) patch[k] = dataRef.current[k] ?? "";
-      const r = await api<{ data_version: number }>(`/api/applications/${appId}/save`, "POST", { data: patch, expected_version: ver.current });
-      keys.forEach((k) => dirty.current.delete(k)); ver.current = r.data_version; setSavedAt(new Date()); setOfflineErr(false); if (!quiet) toast("success", "Draft saved"); return true;
-    } catch (e) { setOfflineErr(true); toast("error", (e as Error).message); return false; } finally { inflight.current = false; setSaving(false); }
-  }, [appId, toast]);
+      let r1: { data_version: number };
+      try { r1 = await api<{ data_version: number }>(`/api/applications/${idRef.current}/save`, "POST", { data: patch, expected_version: ver.current }); }
+      catch (e) {
+        if ((e as { code?: string }).code !== "version_conflict" && !/version_conflict|changed|conflict/i.test((e as Error).message)) throw e;
+        const cur = await supabaseBrowser().from("applications").select("data_version").eq("id", idRef.current).maybeSingle();       // someone else saved: our keys still merge safely on top
+        r1 = await api<{ data_version: number }>(`/api/applications/${idRef.current}/save`, "POST", { data: patch, expected_version: cur.data?.data_version });
+      }
+      keys.forEach((k) => dirty.current.delete(k)); ver.current = r1.data_version; setSavedAt(new Date()); setOfflineErr(false); if (!quiet) toast("success", "Draft saved"); return true;
+    } catch (e) { setOfflineErr(true); toast("error", `Not saved: ${(e as Error).message}`); return false; } finally { setSaving(false); }
+  }, [toast]);
+  /** Saves are queued one after another, so “Save and continue” always waits for an autosave in flight instead of silently doing nothing. */
+  const save = useCallback((quiet = true, interactive = false) => { const run = chain.current.then(() => doSave(quiet, interactive)); chain.current = run.catch(() => undefined); return run; }, [doSave]);
+  const pickExisting = async (m: Match) => {
+    setDup(null);
+    if (m.application_id) { toast("info", `${m.reference_number ?? "An application"} already exists for ${m.full_name} — opening it. Details typed here were not applied.`); router.replace(appHref(r, m.application_id)); return; }
+    setCreating(true);
+    try {
+      const c = await api<{ id: string }>("/api/applications", "POST", { lead_id: m.id, method: "ONLINE" });
+      const patch: AppData = {}; for (const [k, v] of Object.entries(dataRef.current)) if (v !== "" && v !== false && !(Array.isArray(v) && !v.length) && !["full_name", "mobile", "email"].includes(k)) patch[k] = v;
+      if (Object.keys(patch).length) await api(`/api/applications/${c.id}/save`, "POST", { data: patch }).catch(() => undefined);
+      inv(); dirty.current.clear(); router.replace(appHref(r, c.id));
+    } catch (e) { toast("error", (e as Error).message); } finally { setCreating(false); }
+  };
 
-  useEffect(() => { const t = setInterval(() => { if (dirty.current.size) void save(true); }, 4000); return () => clearInterval(t); }, [save]);
+  useEffect(() => { const t = setInterval(() => { if (dirty.current.size && idRef.current) void save(true); }, 4000); return () => clearInterval(t); }, [save]);
   useEffect(() => { const h = (e: BeforeUnloadEvent) => { if (dirty.current.size) { e.preventDefault(); e.returnValue = ""; } }; window.addEventListener("beforeunload", h); return () => window.removeEventListener("beforeunload", h); }, []);
 
+  const downloadDraft = async () => {
+    pendingStep.current = step; if (!idRef.current) { await save(true, true); return; }
+    if (!(await save(true, true))) return; window.location.assign(`/api/applications/${idRef.current}/pdf`);
+  };
   const go = (n: number) => { setStep(n); setMaxStep((m) => Math.max(m, n)); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const next = async () => {
+    pendingStep.current = Math.min(6, step + 1);
     const p = validateApplication(data, step); setErrors(p);
     if (Object.keys(p).length) { toast("error", "Please complete the highlighted fields."); return; }
-    if (await save(true)) go(Math.min(6, step + 1));
+    if (await save(true, true)) go(Math.min(6, step + 1));
   };
   const reviewProblems = useMemo(() => (step === 6 ? validateApplication(data) : {}), [data, step]);
   const submit = async () => {
     const p = validateApplication(data); setErrors(p);
     if (Object.keys(p).length) { const s = firstProblemStep(p) ?? 1; toast("error", `${Object.keys(p).length} required field(s) need attention.`); go(s); return; }
-    if (!(await save(true))) return;
+    if (!(await save(true, true)) || !idRef.current) return;
     setSubmitting(true);
-    try { const r = await api<{ reference_number: string; snapshot: boolean }>(`/api/applications/${appId}/submit`, "POST", {}); inv(); toast("success", `Application ${r.reference_number} submitted`); onSubmitted?.(); router.refresh(); }
+    try { const r = await api<{ reference_number: string; snapshot: boolean }>(`/api/applications/${idRef.current}/submit`, "POST", {}); inv(); toast("success", `Application ${r.reference_number} submitted`); onSubmitted?.(); router.refresh(); }
     catch (e) { toast("error", (e as Error).message); inv(); } finally { setSubmitting(false); }
   };
 
@@ -104,19 +178,29 @@ export function ApplicationWizard({ appId, initial, version, admin, onSubmitted 
                 {step === 4 && sec === "05" && <QualTable data={data} set={set} errors={errors} />}
               </fieldset>
             ))}
-            {step === 5 && <div className="space-y-2"><h3 className="text-xs font-bold uppercase tracking-wide text-brand-red">Upload documents</h3><p className="text-xs text-app-muted">Optional now — documents can also be added after submission. The checklist above records what is enclosed; uploads below are stored privately.</p><ApplicationDocuments appId={appId} canUpload admin={admin} /></div>}
+            {step === 5 && <div className="space-y-2"><h3 className="text-xs font-bold uppercase tracking-wide text-brand-red">Upload documents</h3><p className="text-xs text-app-muted">Optional now — documents can also be added after submission. The checklist above records what is enclosed; uploads below are stored privately.</p>{idRef.current ? <ApplicationDocuments appId={idRef.current} canUpload admin={admin} /> : <p className="rounded-lg bg-slate-50 p-3 text-xs text-app-muted">Save the draft first — documents are attached to the saved application.</p>}</div>}
           </div>
         )}
       </div>
 
       <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-app-border bg-white/95 p-3 backdrop-blur">
         <Button onClick={() => go(Math.max(1, step - 1))} disabled={step === 1}><ArrowLeft className="h-4 w-4" />Previous</Button>
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => save(false)} loading={saving}><Save className="h-4 w-4" />Save draft</Button>
-          {step < 6 ? <Button variant="primary" onClick={next} loading={saving}>Save and continue<ArrowRight className="h-4 w-4" /></Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button onClick={() => { pendingStep.current = step; void downloadDraft(); }} disabled={creating} title={idRef.current ? "Download the watermarked draft PDF" : "Save the draft first"}><Download className="h-4 w-4" />Download draft PDF</Button>
+          <Button onClick={() => { pendingStep.current = step; void save(false, true); }} loading={saving}><Save className="h-4 w-4" />Save draft</Button>
+          {step < 5 ? <Button variant="primary" onClick={next} loading={saving}>Save and continue<ArrowRight className="h-4 w-4" /></Button>
+            : step === 5 ? <Button variant="primary" onClick={next} loading={saving}>Review application<ArrowRight className="h-4 w-4" /></Button>
             : <Button variant="primary" onClick={submit} loading={submitting} disabled={Object.keys(reviewProblems).length > 0}><Send className="h-4 w-4" />Submit application</Button>}
         </div>
       </div>
+      <IdentityDialog open={identityOpen} onClose={() => setIdentityOpen(false)} busy={creating} admin={admin} initial={{ full_name: String(data.full_name ?? ""), mobile: String(data.mobile ?? ""), email: String(data.email ?? "") }}
+        onConfirm={(v) => { setData((d) => ({ ...d, full_name: v.full_name.trim(), mobile: digits10(v.mobile), ...(v.email.trim() ? { email: v.email.trim() } : {}) })); void createNow(v); }} />
+      <Dialog open={!!dup} onOpenChange={(o) => !o && setDup(null)} title={dup?.hidden ? "This student is already in the CRM" : "This student may already be in the CRM"} description={dup?.hidden ? "A student with these contact details exists but is not assigned to you." : "Nothing was created. Choose the existing student to avoid a duplicate."} className="max-w-lg">
+        {dup?.hidden ? <div className="space-y-3 text-sm"><p className="text-app-muted">Ask an administrator to assign the student to you or to start the application for you. No new student or application was created.</p><div className="flex justify-end"><Button variant="primary" onClick={() => setDup(null)}>OK</Button></div></div> : (
+          <ul className="divide-y divide-app-border rounded-lg border border-app-border">{(dup?.matches ?? []).map((m) => (
+            <li key={m.id} className="flex items-center justify-between gap-3 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{m.full_name}</p><p className="truncate text-xs text-app-muted"><span className="font-mono">{m.lead_code}</span> · {m.mobile ?? "no mobile"}{m.reference_number ? ` · ${m.reference_number}` : ""}</p></div>
+              <Button size="sm" variant="primary" loading={creating} onClick={() => pickExisting(m)}>{m.application_id ? "Open application" : "Use this student"}</Button></li>))}</ul>)}
+      </Dialog>
       {step === 6 && Object.keys(reviewProblems).length > 0 && <p className="text-center text-xs text-danger">{Object.keys(reviewProblems).length} required field(s) are missing — use “Edit” beside the section to complete them.</p>}
     </div>
   );

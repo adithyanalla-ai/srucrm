@@ -60,3 +60,12 @@ describe("PDF generation", () => {
     expect(r.unsupportedChars).toEqual([]); expect(r.annexure.map((a) => a.field)).toContain("address_line"); expect(r.pages).toBe(3);
   });
 });
+
+describe("pre-filled form without an application record", () => {
+  it("builds from CRM data alone with an empty application number, stays fillable, and never fills signatures", async () => {
+    const r = await buildApplicationPdf({ data: { full_name: "Asha Verma", mobile: "9876543210", programme_applied: "B.Tech", email: "asha@example.in" }, applicationNo: "", dateText: "17/12/2026", watermark: null, flatten: false });
+    expect(Buffer.from(r.bytes).subarray(0, 5).toString()).toBe("%PDF-");
+    const f = (await PDFDocument.load(r.bytes)).getForm(); expect(f.getTextField("full_name").getText()).toBe("ASHA VERMA"); expect(f.getTextField("applicant_signature").getText() ?? "").toBe("");
+    fs.writeFileSync(path.join(OUT, "prefilled-no-record.pdf"), r.bytes);
+  });
+});

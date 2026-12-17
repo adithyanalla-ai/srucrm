@@ -65,7 +65,7 @@ export function ApplicationDetail({ id, role }: { id: string; role: "ADMIN" | "C
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">
-          {isDraft ? <ApplicationWizard appId={id} initial={a.form_data ?? {}} version={a.data_version} admin={admin} />
+          {isDraft ? (q.isFetchedAfterMount ? <ApplicationWizard key={id} appId={id} initial={a.form_data ?? {}} version={a.data_version} admin={admin} role={role} /> : <Skeleton className="h-96 w-full" />)   /* never start editing from a cached, possibly older copy: stale data would show old answers and carry an old version */
             : a.method === "OFFLINE" && !a.submitted_data ? (
               <Card className="space-y-4 p-4"><h2 className="text-base font-bold">Offline application</h2>
                 <ol className="grid gap-2 sm:grid-cols-4">{OFFLINE_STATUS_ORDER.slice(0, 4).map((s, i) => { const reached = OFFLINE_STATUS_ORDER.indexOf(status) >= i; return <li key={s} className={`rounded-lg border p-2 text-xs font-semibold ${reached ? "border-brand-orange bg-orange-50" : "border-app-border text-app-muted"}`}><span className="block text-[10px] text-brand-orange">STEP {i + 1}</span>{APP_STATUS_LABEL[s]}</li>; })}</ol>

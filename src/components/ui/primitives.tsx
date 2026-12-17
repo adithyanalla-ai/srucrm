@@ -35,9 +35,13 @@ export function Label({ children, className, ...p }: React.LabelHTMLAttributes<H
   return <label className={cn("mb-1 block text-xs font-semibold text-app-muted", className)} {...p}>{children}</label>;
 }
 export function Field({ label, error, hint, children, className }: { label: string; error?: string; hint?: string; children: React.ReactNode; className?: string }) {
+  const auto = React.useId();
+  // Associate the label with its control (accessible name, click-to-focus) when the field wraps exactly one element that has no id of its own.
+  const only = React.Children.count(children) === 1 && React.isValidElement(children) && children.type !== React.Fragment && (typeof children.type !== "string" || ["input", "select", "textarea"].includes(children.type)) ? (children as React.ReactElement<{ id?: string }>) : null;
+  const id = only ? only.props.id ?? auto : undefined;
   return (
     <div className={className}>
-      <Label>{label}</Label>{children}
+      <Label htmlFor={id}>{label}</Label>{only && !only.props.id ? React.cloneElement(only, { id }) : children}
       {error ? <p role="alert" className="mt-1 text-xs text-danger">{error}</p> : hint ? <p className="mt-1 text-xs text-app-muted">{hint}</p> : null}
     </div>
   );

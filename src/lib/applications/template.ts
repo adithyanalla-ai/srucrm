@@ -49,12 +49,12 @@ export const OPT = {
 } as const;
 
 export const STEPS = [
-  { n: 1, title: "Programme", sub: "Section 01 — Programme preference" },
-  { n: 2, title: "Student details", sub: "Section 02 — Student personal details" },
-  { n: 3, title: "Address & guardian", sub: "Sections 03 and 04" },
-  { n: 4, title: "Academics", sub: "Section 05 — Academic qualifications" },
-  { n: 5, title: "Services & documents", sub: "Sections 06, 07 and 08" },
-  { n: 6, title: "Declaration & review", sub: "Section 09 — Applicant declaration" },
+  { n: 1, title: "Programme selection", sub: "Section 01 — Programme preference" },
+  { n: 2, title: "Personal details", sub: "Section 02 — Student personal details" },
+  { n: 3, title: "Residential and guardian details", sub: "Sections 03 and 04" },
+  { n: 4, title: "Academic qualifications", sub: "Section 05 — Academic qualifications" },
+  { n: 5, title: "Student services and documents", sub: "Sections 06, 07 and 08" },
+  { n: 6, title: "Declaration and review", sub: "Section 09 — Applicant declaration" },
 ] as const;
 
 const f = (step: number, section: string, name: string, label: string, kind: FieldKind, x: Partial<FieldDef> = {}): FieldDef => ({ name, label, kind, step, section, ...x });

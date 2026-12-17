@@ -13,7 +13,7 @@ const TONE = { PENDING: "warn", VERIFIED: "ok", REJECTED: "danger" } as const;
 const kb = (n: number) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /** XMLHttpRequest (not fetch) so the browser can report real upload progress. */
-function upload(appId: string, kind: string, file: File, onProgress: (pct: number) => void): Promise<void> {
+export function uploadApplicationFile(appId: string, kind: string, file: File, onProgress: (pct: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const fd = new FormData(); fd.append("kind", kind); fd.append("file", file);
     const x = new XMLHttpRequest(); x.open("POST", `/api/applications/${appId}/documents`);
@@ -31,7 +31,7 @@ function Row({ appId, kind, label, hint, docs, canUpload, admin }: { appId: stri
     if (!f) return;
     if (!(ALLOWED_MIME as readonly string[]).includes(f.type)) { toast("error", "Only PDF, JPG and PNG files are accepted."); return; }
     if (f.size > MAX_UPLOAD_BYTES) { toast("error", "Files must be 4 MB or smaller."); return; }
-    setPct(0); try { await upload(appId, kind, f, setPct); toast("success", `${label} uploaded`); inv(); } catch (e) { toast("error", (e as Error).message); } finally { setPct(null); if (input.current) input.current.value = ""; }
+    setPct(0); try { await uploadApplicationFile(appId, kind, f, setPct); toast("success", `${label} uploaded`); inv(); } catch (e) { toast("error", (e as Error).message); } finally { setPct(null); if (input.current) input.current.value = ""; }
   };
   const review = async (d: AppDoc, status: "VERIFIED" | "REJECTED" | "PENDING") => {
     const note = status === "REJECTED" ? window.prompt("Reason for rejecting this document (shown to the counsellor):") ?? undefined : undefined;

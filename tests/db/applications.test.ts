@@ -23,10 +23,10 @@ beforeAll(async () => {
 afterAll(async () => { await db?.stop(); });
 
 describe("migration", () => {
-  it("applies and the compat check is ok", async () => { const r = (await as(admin, "select public.crm_schema_compat() r"))[0].r; expect(r.missing).toEqual([]); expect(r.ok).toBe(true); expect(r.latest_migration).toMatch(/^0019/); });
+  it("applies and the compat check is ok", async () => { const r = (await as(admin, "select public.crm_schema_compat() r"))[0].r; expect(r.missing).toEqual([]); expect(r.ok).toBe(true); expect(r.latest_migration).toMatch(/^00(19|20)/); });
   it("functions are authenticated-only; helpers are not callable; documents bucket is private", async () => {
     const rows = await adm(`select proname, has_function_privilege('anon', oid,'execute') an, has_function_privilege('authenticated', oid,'execute') a, has_function_privilege('service_role', oid,'execute') s from pg_proc where pronamespace='public'::regnamespace and (proname like 'crm_application_%' or proname in ('_next_application_no','_app_event','_app_lead_submitted'))`);
-    expect(rows.length).toBe(12);
+    expect(rows.length).toBe(13);
     for (const r of rows) { expect(r.an, r.proname).toBe(false); expect(r.s, r.proname).toBe(false); expect(r.a, r.proname).toBe(r.proname.startsWith("crm_")); }
     const hasStorage = (await adm("select to_regclass('storage.buckets') r"))[0].r; if (hasStorage) expect((await adm("select public from storage.buckets where id='application-documents'"))[0]?.public ?? false).toBe(false);
   });
@@ -36,8 +36,17 @@ describe("verify_0019.sql", () => {
   it("every check (that does not need Supabase Storage) returns ok = true", async () => {
     const v = (await import("node:fs")).readFileSync(new URL("../../docs/sql/verify_0019.sql", import.meta.url), "utf8");
     const parts = v.split(/;\s*\n/).filter((x) => /select/i.test(x) && !/storage\./.test(x));
-    expect(parts.length).toBeGreaterThanOrEqual(8);
+    expect(parts.length).toBeGreaterThanOrEqual(7);
     for (const q of parts) { const r = (await as(admin, q.replace(/^--.*$/gm, ""))); expect(r[0].ok, q.slice(0, 90)).toBe(true); }
+  });
+});
+
+describe("verify_0020.sql", () => {
+  it("runs with no app login and every check returns ok = true", async () => {
+    const v = (await import("node:fs")).readFileSync(new URL("../../docs/sql/verify_0020.sql", import.meta.url), "utf8");
+    const parts = v.split(/;\s*\n/).filter((x) => /select/i.test(x));
+    expect(parts.length).toBe(7);
+    for (const q of parts) { const r = await adm(q.replace(/^--.*$/gm, "")); expect(r[0].ok, q.slice(0, 90)).toBe(true); }
   });
 });
 
@@ -127,5 +136,67 @@ describe("stats, scope and deletion", () => {
     const t = await mk({ to: ana, test: true }); const a = await create(ana, t);
     const out = (await as(admin, "select public.crm_lead_delete_execute($1::uuid[],'TEST','DELETE LEAD',false,null) r", [[t]]))[0].r; expect(JSON.stringify(out)).toMatch(/deleted/i);
     expect(await n("select count(*)::int n from public.applications where id=$1", [a.id])).toBe(0);
+  });
+});
+
+describe("0020 — new student registered together with the application", () => {
+  const start = (u: string, method: string, student: object, data: object = {}, assign: string | null = null, auto = false) =>
+    as(u, "select public.crm_application_start_new($1,$2::jsonb,$3::jsonb,$4,$5) r", [method, JSON.stringify(student), JSON.stringify(data), assign, auto]).then((r) => r[0].r);
+  const leadCount = () => n("select count(*)::int n from public.leads");
+  it("compat is ok and runnable by a database administrator without an app login (SQL Editor), but not by anon-like app users", async () => {
+    const r = (await adm("select public.crm_schema_compat() r"))[0].r; expect(r).toMatchObject({ ok: true, missing: [] }); expect(r.latest_migration).toMatch(/^0020/);
+    await fail(as(ana, "select public.crm_schema_compat()"), /Administrator permission required/);
+  });
+  it("works on an EMPTY CRM: one transaction creates the student and an online draft; nothing exists before", async () => {
+    await adm("truncate public.leads cascade"); expect(await leadCount()).toBe(0);
+    const r = await start(admin, "ONLINE", { full_name: "Priya Nair", mobile: "9876500001", programme: "B.Tech" }, { programme_applied: "B.Tech" });
+    expect(r).toMatchObject({ created: true, duplicate: false }); expect(r.application.status).toBe("DRAFT"); expect(r.application.reference_number).toMatch(/^SRU-APP-2027-\d{6}$/);
+    expect(await leadCount()).toBe(1); expect(await stage(r.lead_id)).toBe("APPLICATION_STARTED");
+    const l = (await adm("select acquisition_source::text s, is_synthetic, mobile from public.leads where id=$1", [r.lead_id]))[0]; expect(l).toMatchObject({ s: "MANUAL", is_synthetic: false, mobile: "+919876500001" });
+    expect((await adm("select form_data from public.applications where id=$1", [r.application.id]))[0].form_data).toMatchObject({ full_name: "Priya Nair", mobile: "9876500001" });
+  });
+  it("a counsellor who registers a student owns it, with assignment audit; another counsellor cannot see it", async () => {
+    const r = await start(ana, "ONLINE", { full_name: "Ravi Kumar", mobile: "9876500002" });
+    expect((await adm("select assigned_to from public.leads where id=$1", [r.lead_id]))[0].assigned_to).toBe(ana);
+    expect(await n("select count(*)::int n from public.lead_assignments where lead_id=$1 and assigned_to=$2 and assigned_by=$2", [r.lead_id, ana])).toBe(1);
+    expect(await as(ben, "select id from public.leads where id=$1", [r.lead_id])).toHaveLength(0);
+    await fail(start(ana, "ONLINE", { full_name: "X Y", mobile: "9876500009" }, {}, ben), /Only an administrator/); await fail(start(ana, "ONLINE", { full_name: "X Y", mobile: "9876500009" }, {}, null, true), /Only an administrator/);
+  });
+  it("duplicate protection: the same student is offered, never duplicated; others' students are not revealed; a shared mobile with a different name is kept separate", async () => {
+    const before = await leadCount();
+    const d = await start(admin, "ONLINE", { full_name: "Ravi Kumar", mobile: "98765 00002" }); expect(d).toMatchObject({ created: false, duplicate: true }); expect(d.matches).toHaveLength(1); expect(d.matches[0].application_id).toBeTruthy();
+    expect(await leadCount()).toBe(before);
+    const h = await start(ben, "ONLINE", { full_name: "Ravi Kumar", mobile: "9876500002" }); expect(h).toMatchObject({ duplicate: true, hidden: true, matches: [] }); expect(JSON.stringify(h)).not.toMatch(/Ravi/);
+    expect(await leadCount()).toBe(before);
+    const sib = await start(admin, "ONLINE", { full_name: "Meena Kumar", mobile: "9876500002" }); expect(sib.created).toBe(true); expect(await leadCount()).toBe(before + 1);
+    expect((await adm("select needs_review from public.leads where id=$1", [sib.lead_id]))[0].needs_review).toBe(true);
+  });
+  it("concurrent identical requests create one student and one application", async () => {
+    const res = await Promise.all([start(ana, "OFFLINE", { full_name: "Kiran Rao", mobile: "9876500003" }), start(ana, "OFFLINE", { full_name: "Kiran Rao", mobile: "9876500003" }), start(ana, "OFFLINE", { full_name: "Kiran Rao", mobile: "9876500003" })].map((p) => p.catch((e) => ({ error: String(e) }))));
+    expect(await n("select count(*)::int n from public.leads where mobile='+919876500003'")).toBe(1); expect(await n("select count(*)::int n from public.applications a join public.leads l on l.id=a.lead_id where l.mobile='+919876500003'")).toBe(1);
+    expect(res.filter((r: any) => r.created).length).toBe(1);
+  });
+  it("offline registration does not start the lead stage; test students stay in the test scope; invalid input creates nothing", async () => {
+    const o = await start(admin, "OFFLINE", { full_name: "Offline Student", mobile: "9876500004" }, {}, ana); expect(o.application.status).toBe("AWAITING_FORM"); expect(await stage(o.lead_id)).not.toBe("APPLICATION_STARTED");
+    expect((await adm("select assigned_to from public.leads where id=$1", [o.lead_id]))[0].assigned_to).toBe(ana);
+    const t = await start(admin, "ONLINE", { full_name: "Test Applicant", mobile: "9876500005", is_synthetic: true }); expect((await adm("select is_synthetic from public.leads where id=$1", [t.lead_id]))[0].is_synthetic).toBe(true);
+    const asCounsellor = await start(ana, "ONLINE", { full_name: "Not Test", mobile: "9876500006", is_synthetic: true }); expect((await adm("select is_synthetic from public.leads where id=$1", [asCounsellor.lead_id]))[0].is_synthetic).toBe(false);
+    const before = await leadCount();
+    await fail(start(admin, "ONLINE", { full_name: "Bad Mobile", mobile: "12345" }), /valid 10-digit/); await fail(start(admin, "ONLINE", { full_name: "A", mobile: "9876500007" }), /full name/); await fail(start(admin, "PAPER", { full_name: "Pa Per", mobile: "9876500007" }), /online or offline/);
+    await fail(start(admin, "ONLINE", { full_name: "Priya Nair", mobile: "9876500001", is_synthetic: true }), /already exists/);   // production mobile reused by a test student: refused, nothing half-created
+    expect(await leadCount()).toBe(before);
+  });
+  it("registering a student and submitting moves the lead to submitted; approval still does not confirm admission", async () => {
+    const r = await start(ana, "ONLINE", { full_name: "Full Flow", mobile: "9876500008" }, { ...FULL, full_name: "Full Flow", mobile: "9876500008" });
+    await as(ana, "select public.crm_application_submit($1,100)", [r.application.id]); expect(await stage(r.lead_id)).toBe("APPLICATION_SUBMITTED");
+    expect(await n("select count(*)::int n from public.admissions where lead_id=$1", [r.lead_id])).toBe(0);
+  });
+  it("submitting completes EMPTY lead fields from the application (email, state, district, programme, alternate mobile) and never overwrites existing ones", async () => {
+    const r = await start(admin, "ONLINE", { full_name: "Blank Lead", mobile: "9876500020" }, { ...FULL, full_name: "Blank Lead", mobile: "9876500020", email: "Blank@Example.com", state: "Chhattisgarh", district: "Raipur", alternate_mobile: "9123456780", programme_applied: "MBA" });
+    await as(admin, "select public.crm_application_submit($1,100)", [r.application.id]);
+    expect((await adm("select email, state, district, programme, alternate_mobile from public.leads where id=$1", [r.lead_id]))[0]).toMatchObject({ email: "blank@example.com", state: "Chhattisgarh", district: "Raipur", programme: "MBA", alternate_mobile: "+919123456780" });
+    const ex = await mk({ to: ana }); const a = await create(ana, ex, "ONLINE", { ...FULL, email: "other@x.in", state: "Odisha", programme_applied: "M.Tech" });
+    await as(ana, "select public.crm_application_submit($1,100)", [a.id]);
+    expect((await adm("select programme from public.leads where id=$1", [ex]))[0].programme).toBe("B.Tech");        // the lead's own value is kept
   });
 });

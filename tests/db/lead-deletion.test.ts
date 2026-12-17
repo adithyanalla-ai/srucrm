@@ -220,7 +220,7 @@ describe("import history and dashboard reconciliation", () => {
   });
   it("equal distribution from migration 0016 and the schema compatibility report still work", async () => {
     const pv = (await one(admin, "select public.crm_distribute_unassigned_preview('PRODUCTION') r")).r; expect(pv).toHaveProperty("eligible_leads");
-    const c = (await one(admin, "select public.crm_schema_compat() r")).r; expect(c.ok).toBe(true); expect(c.latest_migration).toMatch(/^00(18|19)_/);
+    const c = (await one(admin, "select public.crm_schema_compat() r")).r; expect(c.ok).toBe(true); expect(c.latest_migration).toMatch(/^00(18|19|20)_/);
   });
   it("re-applying 0017 changes no data; verify_0017.sql is read-only and all ok", async () => {
     const { readFileSync } = await import("node:fs");
