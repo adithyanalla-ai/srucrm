@@ -38,4 +38,30 @@ describe("lead deletion routes are admin-only and validated", () => {
     expect((await call("delete", { lead_ids: [ID], phrase: "DELETE LEAD", confirm_activity: true, reason: "dup" })).status).toBe(200);
     expect(rpcMock).toHaveBeenCalledWith("crm_lead_delete_execute", { p_lead_ids: [ID], p_scope: "PRODUCTION", p_phrase: "DELETE LEAD", p_confirm_activity: true, p_reason: "dup" });
   });
+  it("a missing function is reported as a migration problem (503) with a reference, never as a generic save failure", async () => {
+    session.user = { id: "a1" }; const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    rpcMock.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "Could not find the function public.crm_lead_delete_preview(p_lead_ids) in the schema cache" } });
+    const r = await call("delete-preview", { lead_ids: [ID] }); const j = await r.json();
+    expect(r.status).toBe(503); expect(j.code).toBe("migration_required"); expect(j.message).toMatch(/0017_manual_and_bulk_lead_deletion\.sql and 0018_fix_manual_lead_deletion\.sql/); expect(j.message).toMatch(/Reference: [A-Z0-9]{8}/);
+    err.mockRestore();
+  });
+  it("an unknown database failure says 'Deletion preview failed. Reference: XXXXXXXX' and logs only reference, operation, stage, SQLSTATE and category", async () => {
+    session.user = { id: "a1" }; const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    rpcMock.mockResolvedValue({ data: null, error: { code: "XX000", message: "boom for student 9812345670 a@b.com" } });
+    const r = await call("delete-preview", { lead_ids: [ID] }); const j = await r.json();
+    expect(r.status).toBe(500); expect(j.message).toMatch(/^Deletion preview failed\. Reference: [A-Z0-9]{8}$/);
+    const line = String(err.mock.calls[0][0]); expect(JSON.parse(line)).toMatchObject({ evt: "db_error", op: "crm_lead_delete_preview", stage: "rpc", sqlstate: "XX000", category: "unknown" });
+    expect(line).not.toMatch(/9812345670|a@b\.com|boom/); expect(line).not.toContain(ID);
+    err.mockRestore();
+  });
+  it("permission, rule and validation errors give actionable messages", async () => {
+    session.user = { id: "a1" }; const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    rpcMock.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "Administrator permission required" } });
+    expect((await call("delete", { lead_ids: [ID], phrase: "DELETE LEAD" })).status).toBe(403);
+    rpcMock.mockResolvedValueOnce({ data: null, error: { code: "P0001", message: "1 of the selected leads are protected or outside the selected data scope. Nothing was deleted." } });
+    const r = await call("delete", { lead_ids: [ID], phrase: "DELETE LEAD" }); expect(r.status).toBe(422); expect((await r.json()).message).toMatch(/protected or outside/);
+    rpcMock.mockResolvedValueOnce({ data: null, error: { code: "22P02", message: "invalid input syntax for type uuid" } });
+    expect((await call("delete-preview", { lead_ids: [ID] })).status).toBe(422);
+    err.mockRestore();
+  });
 });

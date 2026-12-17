@@ -50,6 +50,7 @@ export function DeleteLeadsDialog({ open, onOpenChange, leadIds, onDone }: { ope
             <div className="rounded-lg bg-red-50 p-2"><div className="text-lg font-bold text-danger">{preview.eligible}</div><div className="text-xs text-app-muted">Will be deleted</div></div>
             <div className="rounded-lg bg-amber-50 p-2"><div className="text-lg font-bold text-warn">{preview.protected + preview.out_of_scope + preview.not_found}</div><div className="text-xs text-app-muted">Protected / skipped</div></div>
           </div>
+          {preview.found === 0 && <p className="rounded-lg bg-amber-50 p-3 text-warn">The selected lead{single ? " no longer exists" : "s no longer exist"} — it may already have been deleted. Nothing to do.</p>}
           {preview.eligible > 0 && (
             <div className="space-y-1">
               <p><b>Counsellors affected:</b> {preview.counsellors_affected.length ? preview.counsellors_affected.map((c) => `${c.full_name} (${c.leads})`).join(", ") : "none"}{preview.unassigned ? ` · ${preview.unassigned} unassigned` : ""}</p>

@@ -29,16 +29,46 @@ export async function body<T>(req: NextRequest, schema: ZodType<T, ZodTypeDef, a
   return r.data;
 }
 
-/** Translate Postgres errors raised by our RPCs into honest HTTP responses. Nothing is ever reported as saved unless the transaction committed. */
-export function pgToApi(e: { message: string; code?: string } | null): ApiError | null {
+/** A short, non-sensitive request reference an administrator can quote; it also appears in the server log line. */
+export const newRef = () => Math.random().toString(36).slice(2, 10).toUpperCase().padEnd(8, "0");
+
+export type DbErrorCategory = "migration_required" | "permission" | "validation" | "rule" | "conflict" | "unknown";
+/** Classify a database/PostgREST error WITHOUT looking at (or ever logging) its message text beyond the function name: codes only. */
+export function categoriseDbError(e: { message?: string; code?: string }): DbErrorCategory {
+  const c = e.code ?? "", m = e.message ?? "";
+  if (c === "PGRST202" || c === "PGRST204" || c === "PGRST205" || c === "42883" || c === "42703" || c === "42P01" || /schema cache|Could not find the function/i.test(m)) return "migration_required";
+  if (c === "42501" || /permission denied|access denied|Administrator permission/i.test(m)) return "permission";
+  if (c === "22P02" || c === "22023" || c === "22P03") return "validation";
+  if (c === "P0001") return "rule";
+  if (c === "40001" || c === "23505" || /version_conflict/.test(m)) return "conflict";
+  return "unknown";
+}
+
+/** What the administrator is told when the operation itself fails unexpectedly. */
+const FAIL_TEXT: Record<string, string> = {
+  crm_lead_delete_preview: "Deletion preview failed.", crm_lead_delete_execute: "Lead deletion failed. Nothing was deleted.",
+};
+
+/**
+ * Translate Postgres errors raised by our RPCs into honest HTTP responses. Nothing is ever reported as saved unless the transaction committed.
+ * `ctx` (operation name + stage) is logged as ONE structured line holding only the reference, operation, stage, SQLSTATE and category — never ids, names, phone numbers, e-mails, tokens or the raw message.
+ */
+export function pgToApi(e: { message: string; code?: string } | null, ctx: { op?: string; stage?: string } = {}): ApiError | null {
   if (!e) return null;
   const m = e.message || "Request failed";
+  const category = categoriseDbError(e); const ref = newRef();
+  if (category !== "rule" && category !== "conflict") console.error(JSON.stringify({ evt: "db_error", ref, op: ctx.op ?? "unknown", stage: ctx.stage ?? "rpc", sqlstate: (e.code ?? "").slice(0, 8), category }));
   if (e.code === "40001" || /version_conflict/.test(m)) return new ApiError(409, "This lead was just updated by someone else. Refresh to see the latest version before saving again.", "version_conflict");
-  if (e.code === "42501" || /permission denied|access denied|Administrator permission/i.test(m)) return new ApiError(403, "You do not have permission to do this.", "forbidden");
+  if (category === "migration_required") {
+    const mig = ctx.op?.startsWith("crm_lead_delete_") ? "0017_manual_and_bulk_lead_deletion.sql and 0018_fix_manual_lead_deletion.sql" : "the latest migration in supabase/migrations";
+    return new ApiError(503, `Database update required: ${ctx.op ?? "a database function"} is missing or has a different signature (the database function cache may also need a reload). An administrator must apply ${mig} in the Supabase SQL Editor. No data was changed. Reference: ${ref}`, "migration_required");
+  }
+  if (category === "permission") return new ApiError(403, "Administrator permission required. You do not have permission to do this.", "forbidden");
+  if (category === "validation") return new ApiError(422, `The request contained an invalid value. Nothing was changed. Reference: ${ref}`, "validation");
   if (e.code === "P0001") return new ApiError(422, m.replace(/^error:\s*/i, ""), "rule");
   if (e.code === "23505") return new ApiError(409, "This record already exists.", "duplicate");
-  console.error("[api] database error", e.code, m);
-  return new ApiError(500, "The change could not be saved. Nothing was changed — please try again.", "db");
+  const fail = (ctx.op && FAIL_TEXT[ctx.op]) ?? "The change could not be saved. Nothing was changed — please try again.";
+  return new ApiError(500, `${fail} Reference: ${ref}`, "db");
 }
 
 export function handler(fn: (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => Promise<NextResponse | unknown>) {
@@ -57,7 +87,7 @@ export function handler(fn: (req: NextRequest, ctx: { params: Promise<Record<str
 /** Run an RPC as the signed-in user; throw an ApiError on any failure. */
 export async function rpc<T>(sb: Awaited<ReturnType<typeof supabaseServer>>, fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await sb.rpc(fn, args);
-  const err = pgToApi(error);
+  const err = pgToApi(error, { op: fn, stage: "rpc" });
   if (err) throw err;
   return data as T;
 }
