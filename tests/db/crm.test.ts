@@ -297,14 +297,15 @@ describe("TEST 9 — webhook reliability / idempotency", () => {
 });
 
 describe("TEST 10 — concurrency and consistency", () => {
-  it("12 simultaneous enquiries for one mobile (different event ids) produce one lead", async () => {
+  it("12 simultaneous identical website enquiries (different event ids) produce one lead; every submission is kept, only one is counted", async () => {
     const clients = await Promise.all(Array.from({ length: 12 }, () => db.newClient()));
     try {
       const res = await Promise.all(clients.map((c, i) =>
         c.query("select public.crm_ingest_lead($1::jsonb) r", [JSON.stringify(website({ external_id: `race-${i}`, full_name: "Race Condition", mobile: "+919666666666" }))])));
       expect(res.filter((r) => r.rows[0].r.is_new)).toHaveLength(1);
     } finally { await Promise.all(clients.map((c) => c.end())); }
-    expect((await rows(admin, "select count(*)::int n, max(total_enquiries)::int t from public.leads where mobile='+919666666666'"))[0]).toEqual({ n: 1, t: 12 });
+    expect((await rows(admin, "select count(*)::int n, max(total_enquiries)::int t from public.leads where mobile='+919666666666'"))[0]).toEqual({ n: 1, t: 1 });
+    expect((await rows(admin, "select count(*)::int c from public.lead_enquiries e join public.leads l on l.id=e.lead_id where l.mobile='+919666666666'"))[0].c).toBe(12);
   });
   it("12 simultaneous deliveries of the SAME event id produce one enquiry", async () => {
     const clients = await Promise.all(Array.from({ length: 12 }, () => db.newClient()));

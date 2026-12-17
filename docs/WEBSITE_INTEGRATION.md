@@ -46,3 +46,11 @@ Website: `NEXT_PUBLIC_LEAD_DELIVERY=server`, `CRM_LEAD_ENDPOINT=https://eject-sr
 2. Within seconds: Admin dashboard counters rise (realtime), All Leads shows the lead as **Website / New Lead**, Integrations shows **Receiving leads** with a new "last processed" time.
 3. Formspree dashboard shows the same submission. Submit again with the same details after 24 h → one lead, a second enquiry (repeat).
 4. Delete the test lead from the CRM (Lead deletion) afterwards.
+
+
+## Formspree backup status and duplicate handling (migration 0023)
+
+* The website reports the outcome of its independent Formspree copy to `POST /api/leads/website/delivery` (same bearer token). Stored per submission in `lead_delivery_status` as `DELIVERED`, `FAILED` or `AMBIGUOUS` with attempts, timestamps and a sanitised error class — never payloads or personal data. The Integrations page shows the totals and recent problems.
+* `FAILED` copies are re-sent by the existing 5-minute retry job from the stored website payload (same submission id, exponential back-off, max 8 attempts). `AMBIGUOUS` copies (timeouts) are **never** re-sent automatically; an administrator can press *Resend* after checking Formspree's inbox and Spam folder.
+* Optional CRM env vars: `FORMSPREE_ENDPOINT` (defaults to the SRU form) and `WEBSITE_ORIGIN` (defaults to `https://sruraipur.vercel.app`, sent as `Origin`/`Referer` on CRM-side resends).
+* Duplicate handling lives in `_ingest_core` for every source; review decisions (merge / keep separate / link as repeat / review later) are audited in `duplicate_review_events`. Applications and confirmed admissions are never moved or deleted by a merge; two students who both hold in-progress application or admission records cannot be merged.

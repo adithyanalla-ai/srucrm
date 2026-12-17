@@ -27,6 +27,8 @@ export function bindCrmListeners<C extends Listener>(channel: C, bump: (group: s
   t("applications", "ap", ["applications", "application", "application-stats", "lead", "stats", "team", "nav-counts"]);
   t("application_documents", "apd", ["application-docs", "application", "applications", "application-stats"]);
   t("application_history", "aph", ["application-history"]);
+  t("duplicate_candidates", "dc", ["leads", "nav-counts", "stats"]);          // sidebar badge + Duplicate Review tabs (administrators only receive these)
+  t("lead_delivery_status", "lds", ["delivery-overview"]);
   return channel;
 }
 

@@ -5,6 +5,7 @@ import { processMetaLead } from "@/lib/server/meta";
 import { processInboundMessage } from "@/lib/server/whatsapp";
 import { ingestLead, websiteToIngest, type WebsiteSubmission } from "@/lib/server/ingest";
 import { websiteLeadSchema } from "@/lib/schemas";
+import { retryFormspreeMirrors } from "@/lib/server/mirror";
 
 const BATCH = 50;
 
@@ -32,5 +33,7 @@ export async function retryFailedWebhooks() {
       await finishEvent(ev.id, ev.provider as never, { ok: true, leadId }); await markConnected(ev.provider as never); recovered++;
     } catch (e) { failed++; await finishEvent(ev.id, ev.provider as never, { ok: false, error: (e as Error).message, attempts: ev.attempts }); }
   }
-  return { retried, recovered, failed };
+  // Secondary copies: re-send Formspree mirrors the website reported as definitely failed (never ambiguous ones). A mirror problem never affects lead processing.
+  const mirror = await retryFormspreeMirrors().catch(() => ({ mirror_retried: 0, mirror_delivered: 0, mirror_failed: 0 }));
+  return { retried, recovered, failed, ...mirror };
 }

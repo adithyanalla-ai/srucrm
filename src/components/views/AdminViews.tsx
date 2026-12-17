@@ -8,30 +8,16 @@ import { unwrap, useDirectory, nameOf, useRpc } from "@/hooks/useData";
 import { api, useInvalidateCrm } from "@/hooks/useLeadActions";
 import { useToast } from "@/components/ui/toast";
 import { Badge, StageBadge } from "@/components/ui/badges";
-import { Button, Card, EmptyState, ErrorState, Field, Input, PageHeader, Select, Skeleton } from "@/components/ui/primitives";
+import { Button, Card, EmptyState, Field, Input, PageHeader, Select } from "@/components/ui/primitives";
 import { Dialog } from "@/components/ui/overlay";
 import { useTeam } from "@/components/leads/Dialogs";
 import { LeadsTable } from "@/components/leads/LeadsTable";
 import { QueryBoundary, Section, useRange } from "@/components/dashboard/parts";
-import { duration, fmtDateTimeY, formatPhone, num, pct, relativeTime, targetUtilisation } from "@/lib/utils";
+import { duration, fmtDateTimeY, formatPhone, num, pct, targetUtilisation } from "@/lib/utils";
 import { useScope, withScope } from "@/hooks/useScope";
 
-/* ───────── Duplicate review ───────── */
-export function DuplicatesView() {
-  const inv = useInvalidateCrm(); const { toast } = useToast();
-  const q = useQuery({ queryKey: ["leads", "duplicates"], queryFn: async () => unwrap(await supabaseBrowser().from("duplicate_candidates").select("*, a:leads!duplicate_candidates_lead_id_fkey(id, full_name, mobile, email, programme, state, acquisition_source, created_at, stage), b:leads!duplicate_candidates_matched_lead_id_fkey(id, full_name, mobile, email, programme, state, acquisition_source, created_at, stage)").eq("status", "OPEN").order("created_at", { ascending: false }).limit(100)) as any[] });
-  const act = async (id: string, action: "MERGE" | "DISMISS") => { try { await api(`/api/duplicates/${id}`, "POST", { action }); inv(); q.refetch(); toast("success", action === "MERGE" ? "Leads merged — history from both is kept" : "Marked as different students"); } catch (e) { toast("error", (e as Error).message); } };
-  const P = ({ l, t }: { l: any; t: string }) => <div className="min-w-0 rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase text-app-muted">{t}</p><Link href={`/admin/leads/${l.id}`} className="font-semibold hover:text-brand-accent">{l.full_name}</Link><p className="text-xs">{formatPhone(l.mobile)} · {l.email ?? "no email"}</p><p className="text-xs text-app-muted">{l.programme ?? "—"} · {l.state ?? "—"} · {l.acquisition_source} · {relativeTime(l.created_at)}</p><StageBadge stage={l.stage} /></div>;
-  return (
-    <div className="space-y-4">
-      <PageHeader title="Duplicate Review" description="Different students sharing a parent's phone or email are never merged automatically. Review each pair: merge only if it's the same student." />
-      {q.isLoading ? <Skeleton className="h-40" /> : q.error ? <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} /> : !q.data?.length ? <EmptyState title="No duplicates to review" description="Matches that need a human decision appear here." /> : q.data.map((d) => (
-        <Card key={d.id} className="space-y-3 p-4"><div className="flex items-center gap-2"><Badge tone="warn">{d.reason.replace(/_/g, " ").toLowerCase()}</Badge>{d.score != null && <span className="text-xs text-app-muted">name similarity {Math.round(d.score * 100)}%</span>}</div>
-          <div className="grid gap-3 md:grid-cols-2"><P l={d.a} t="This lead" /><P l={d.b} t="Matches" /></div>
-          <div className="flex justify-end gap-2"><Button onClick={() => act(d.id, "DISMISS")}>Different students</Button><Button variant="primary" onClick={() => act(d.id, "MERGE")}>Same student — merge</Button></div></Card>))}
-    </div>
-  );
-}
+/* ───────── Duplicate review (moved to DuplicateReview.tsx) ───────── */
+export { DuplicatesView } from "./DuplicateReview";
 
 /* ───────── Assignment page ───────── */
 export function AssignmentsView({ unassignedOnly }: { unassignedOnly?: boolean }) {

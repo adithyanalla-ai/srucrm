@@ -183,8 +183,10 @@ describe("0020 — new student registered together with the application", () => 
     const asCounsellor = await start(ana, "ONLINE", { full_name: "Not Test", mobile: "9876500006", is_synthetic: true }); expect((await adm("select is_synthetic from public.leads where id=$1", [asCounsellor.lead_id]))[0].is_synthetic).toBe(false);
     const before = await leadCount();
     await fail(start(admin, "ONLINE", { full_name: "Bad Mobile", mobile: "12345" }), /valid 10-digit/); await fail(start(admin, "ONLINE", { full_name: "A", mobile: "9876500007" }), /full name/); await fail(start(admin, "PAPER", { full_name: "Pa Per", mobile: "9876500007" }), /online or offline/);
-    await fail(start(admin, "ONLINE", { full_name: "Priya Nair", mobile: "9876500001", is_synthetic: true }), /already exists/);   // production mobile reused by a test student: refused, nothing half-created
-    expect(await leadCount()).toBe(before);
+    // production and test data are isolated: a test student reusing a production mobile becomes its own test record and is never matched to (or flagged against) the production student
+    const iso = await start(admin, "ONLINE", { full_name: "Priya Nair", mobile: "9876500001", is_synthetic: true }); expect(iso.created).toBe(true);
+    expect(await leadCount()).toBe(before + 1);
+    expect(await n("select count(*)::int n from public.duplicate_candidates where lead_id=$1 or matched_lead_id=$1", [iso.lead_id])).toBe(0);
   });
   it("registering a student and submitting moves the lead to submitted; approval still does not confirm admission", async () => {
     const r = await start(ana, "ONLINE", { full_name: "Full Flow", mobile: "9876500008" }, { ...FULL, full_name: "Full Flow", mobile: "9876500008" });

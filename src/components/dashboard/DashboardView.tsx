@@ -27,7 +27,7 @@ export function DashboardView({ role }: { role: "ADMIN" | "COUNSELLOR" }) {
       <QueryBoundary q={stats} h="h-28">
         <h3 className="text-xs font-bold uppercase tracking-wide text-app-muted">Right now <span className="font-normal normal-case">· where {admin ? "the" : "your"} leads stand today (leads created in the selected period)</span></h3>
         <StatGrid>
-          <Stat label={admin ? "Total unique leads" : "My leads"} value={num(s.total_unique)} sub={admin ? `${num(s.total_enquiries)} enquiries · ${num(s.duplicate_enquiries)} repeat` : undefined} href={L} />
+          <Stat label={admin ? "Total unique leads" : "My leads"} value={num(s.total_unique)} sub={admin ? `${num(s.total_enquiries)} enquiries (counted) · ${num(s.repeat_enquiries ?? s.duplicate_enquiries)} repeat` : undefined} href={L} />
           <Stat label="New today" value={num(s.new_today)} sub="created since midnight IST" href={`${L}?view=new-today`} tone="orange" />
           <Stat label="Open leads" value={num(s.current_open)} sub={`${num(s.current_closed)} closed`} href={L} />
           {admin && <Stat label="Currently assigned" value={num(s.current_assigned)} sub={`of ${num(s.total_unique)} · has an owner now`} href={`${L}?milestone=assigned`} />}
@@ -38,7 +38,7 @@ export function DashboardView({ role }: { role: "ADMIN" | "COUNSELLOR" }) {
           <Stat label="Follow-ups due today" value={num(s.followups_today)} href={`${base(admin)}/follow-ups`} tone="orange" />
           <Stat label="Overdue follow-ups" value={num(s.overdue)} href={`${base(admin)}/follow-ups`} tone={s.overdue ? "red" : undefined} />
           {admin && <Stat label="Assignment events" value={num(s.assignment_events)} sub="leads given an owner in this period" href={`${L}?milestone=assigned`} />}
-          {admin && <Stat label="Needs review" value={num(s.needs_review)} sub="possible duplicates / incomplete" href="/admin/leads/duplicates" tone={s.needs_review ? "orange" : undefined} />}
+          {admin && <Stat label="Needs review" value={num(s.pending_duplicates ?? s.needs_review)} sub="possible duplicate pairs awaiting a decision" href="/admin/leads/duplicates" tone={(s.pending_duplicates ?? s.needs_review) ? "orange" : undefined} />}
         </StatGrid>
         <h3 className="mt-4 text-xs font-bold uppercase tracking-wide text-app-muted">Funnel <span className="font-normal normal-case">· cumulative: students who have EVER reached each step, so these never go down</span></h3>
         <StatGrid>

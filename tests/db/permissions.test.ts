@@ -29,6 +29,9 @@ const AUTHENTICATED_ALLOWLIST = [
   "_scope_ok(boolean,text)", "_lead_in_scope(uuid,text)", "crm_dashboard_stats(timestamptz,timestamptz,text)", "crm_chart_data(timestamptz,timestamptz,text)", "crm_source_analytics(timestamptz,timestamptz,text)",
   "crm_campaign_performance(timestamptz,timestamptz,text)", "crm_team_performance(timestamptz,timestamptz,text)", "crm_set_batch_test_flag(uuid,boolean)", "crm_test_cleanup_preview(uuid)",
   "crm_test_cleanup_execute(uuid,text,integer)", "crm_assignment_audit()", "crm_schema_compat()", "crm_import_batches_overview()", "crm_import_cleanup_preview(uuid[])", "crm_import_cleanup_execute(uuid[],text,integer,integer)",
+  // 0023 duplicate review (administrator checks inside) and delivery overview
+  "crm_delivery_overview(integer)", "crm_duplicate_summary(text)", "crm_duplicate_list(text,text,integer,integer)", "crm_repeat_enquiries(text,integer,integer)",
+  "crm_duplicate_detail(uuid)", "crm_duplicate_decide(uuid,text,jsonb)",
   // 0015 scope-aware sidebar counts and team snapshot
   "crm_nav_counts(text)", "crm_team_snapshot(text)",
   // 0016 unrestricted distribution

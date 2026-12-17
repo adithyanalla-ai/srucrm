@@ -104,6 +104,20 @@ function webDisp(vars: { set: boolean }[], serviceRole: boolean, row: any, sum: 
   return { label: "Configured", tone: "info" };
 }
 const LABEL: Record<string, string> = { CONNECTED: "Connected", NOT_CONFIGURED: "Not Configured", PERMISSION_REQUIRED: "Permission Required", CONNECTION_ERROR: "Connection Error" };
+/** Per-submission status of the independent Formspree backup copy (the CRM is the primary store; this never affects whether a lead exists). */
+function MirrorPanel() {
+  const { toast } = useToast(); const [busy, setBusy] = useState<string | null>(null);
+  const q = useQuery({ queryKey: ["delivery-overview"], queryFn: async () => unwrap(await supabaseBrowser().rpc("crm_delivery_overview", { p_days: 14 })) as any });
+  const resend = async (id: string) => { setBusy(id); try { const r = await api<{ status: string }>(`/api/delivery/${id}/resend`, "POST", {}); toast(r.status === "DELIVERED" ? "success" : "error", r.status === "DELIVERED" ? "Formspree copy delivered" : "Formspree did not accept it — see the status"); q.refetch(); } catch (e) { toast("error", (e as Error).message); } finally { setBusy(null); } };
+  const f = q.data?.formspree; const tone = (st: string) => (st === "DELIVERED" ? "ok" : st === "FAILED" ? "danger" : st === "AMBIGUOUS" ? "warn" : "neutral") as "ok" | "danger" | "warn" | "neutral";
+  return (
+    <Card className="space-y-3 p-4"><div><h3 className="font-bold">Formspree backup delivery (last 14 days)</h3><p className="text-xs text-app-muted">Each website enquiry is also sent to Formspree as an independent copy. A failed copy is retried automatically; an uncertain one (timeout) is never re-sent automatically — check Formspree (including its Spam folder) and resend it here if it is missing.</p></div>
+      {q.isLoading ? <Skeleton className="h-16" /> : q.error ? <p className="text-xs text-danger">{(q.error as Error).message}</p> : <>
+        <dl className="grid grid-cols-2 gap-3 text-xs md:grid-cols-5">{[["Website enquiries", q.data.website_enquiries], ["Copy delivered", f.delivered], ["Failed (retrying)", f.failed], ["Uncertain", f.ambiguous], ["Not reported", f.unreported]].map(([k, v]) => <div key={k as string}><dt className="text-app-muted">{k}</dt><dd className="text-lg font-bold">{v as number}</dd></div>)}</dl>
+        {q.data.recent_problems.length > 0 && <ul className="divide-y divide-app-border text-xs">{q.data.recent_problems.map((r: any) => <li key={r.submission_id} className="flex flex-wrap items-center justify-between gap-2 py-1.5"><span className="min-w-0"><Badge tone={tone(r.status)}>{r.status.toLowerCase()}</Badge> <code className="font-mono text-[11px]">{r.submission_id}</code> · {r.error_class ?? "—"}{r.http_status ? ` (${r.http_status})` : ""} · {r.attempts} attempt(s) · {relativeTime(r.last_attempt_at)}</span><Button size="sm" loading={busy === r.submission_id} onClick={() => resend(r.submission_id)}>Resend</Button></li>)}</ul>}</>}
+    </Card>
+  );
+}
 export function IntegrationsView() {
   const { toast } = useToast(); const [busy, setBusy] = useState<string | null>(null);
   const q = useQuery({ queryKey: ["integrations"], queryFn: () => api<any>("/api/integrations/status", "GET") });
@@ -120,6 +134,7 @@ export function IntegrationsView() {
           {row?.last_error && <p className="flex gap-1.5 rounded-lg bg-red-50 p-2 text-xs text-danger"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>{row.last_error}<span className="block text-[10px] text-app-muted">{row.last_error_at ? relativeTime(row.last_error_at) : ""}</span></span></p>}
           <details className="text-xs"><summary className="cursor-pointer font-semibold text-brand-accent">Setup instructions</summary><ol className="mt-1.5 list-decimal space-y-1 pl-4 text-app-muted">{m.setup.map((s) => <li key={s}>{s}</li>)}</ol></details>
           <Button size="sm" loading={busy === p} onClick={() => test(p)}>Test connection</Button></Card>; })}</div>}
+      <MirrorPanel />
     </div>
   );
 }
