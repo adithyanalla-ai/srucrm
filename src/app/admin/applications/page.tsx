@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import { ApplicationsView } from "@/components/views/AdminViews";
+import { ApplicationsManager } from "@/components/applications/ApplicationsManager";
 
 export default function Page() {
-  return <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-slate-100" />}><ApplicationsView /></Suspense>;
+  return <Suspense fallback={<div className="h-40 animate-pulse rounded-xl bg-slate-100" />}><ApplicationsManager role="ADMIN" /></Suspense>;
 }

@@ -34,6 +34,10 @@ const AUTHENTICATED_ALLOWLIST = [
   // 0016 unrestricted distribution
   "crm_lead_delete_preview(uuid[],text)", "crm_lead_delete_execute(uuid[],text,text,boolean,text)",
   "crm_distribute_unassigned_preview(text)", "crm_distribute_unassigned_chunk(uuid[],uuid[],integer)",
+  // 0019 application management
+  "crm_application_create(uuid,text,jsonb)", "crm_application_save(uuid,jsonb,integer,integer)", "crm_application_submit(uuid,integer)",
+  "crm_application_register_document(uuid,text,text,text,text,integer)", "crm_application_document_review(uuid,text,text)", "crm_application_review(uuid,text,jsonb)",
+  "crm_application_set_snapshot(uuid,text)", "crm_application_note_event(uuid,text)", "crm_application_stats(text)",
   // 0011 bulk import: every one starts with _require_admin()
   "crm_import_create_batch(jsonb)", "crm_import_stage_raw(uuid,jsonb)", "crm_import_configure(uuid,jsonb)", "crm_import_rows_page(uuid,integer,integer,text,boolean)",
   "crm_import_apply_validation(uuid,jsonb)", "crm_import_finalize_validation(uuid)", "crm_import_process_chunk(uuid,integer)", "crm_import_retry_failed(uuid)",

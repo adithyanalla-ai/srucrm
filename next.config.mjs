@@ -9,6 +9,9 @@ const securityHeaders = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // fontkit loads data files from disk at start-up, so it must stay an external package; the template PDF and fonts are traced into the application routes.
+  serverExternalPackages: ["fontkit"],
+  outputFileTracingIncludes: { "/api/applications/**/*": ["./public/documents/**/*", "./src/lib/applications/assets/**/*", "./node_modules/fontkit/**/*"] },
   eslint: { ignoreDuringBuilds: false },
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];

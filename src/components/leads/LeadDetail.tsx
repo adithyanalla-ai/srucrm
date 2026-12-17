@@ -11,6 +11,11 @@ import { Badge, OutcomeBadge, PriorityBadge, SourceBadge, StageBadge } from "@/c
 import { Button, Card, EmptyState, ErrorState, Field, Input, Select, Skeleton, Textarea } from "@/components/ui/primitives";
 import { Tabs } from "@/components/ui/tabs";
 import { DeleteLeadsDialog } from "./DeleteLeadsDialog";
+import Link from "next/link";
+import { FilePlus2 } from "lucide-react";
+import { CreateApplicationDialog } from "@/components/applications/CreateApplicationDialog";
+import { appHref, useLeadApplication } from "@/hooks/useApplications";
+import { APP_STATUS_LABEL } from "@/lib/applications/template";
 import { useRouter } from "next/navigation";
 import { AssignDialog, ClosureDialog, VerifyAdmissionDialog } from "./Dialogs";
 import { FOLLOW_UP_TYPES, FOLLOW_UP_TYPE_MAP, OUTCOMES, PRIORITIES, isClosed, STAGE_MAP, type CallOutcome, type FollowUpType, type Priority, type Stage } from "@/lib/constants";
@@ -209,11 +214,18 @@ function ApplicationTab({ lead, admin }: { lead: Lead; admin: boolean }) {
   const { data } = useQuery({ queryKey: ["lead", lead.id, "application"], queryFn: async () => { const [a, d] = await Promise.all([sb().from("applications").select("*").eq("lead_id", lead.id).maybeSingle(), sb().from("admissions").select("*").eq("lead_id", lead.id).maybeSingle()]); return { app: a.data as any, adm: d.data as any }; } });
   const inv = useInvalidateCrm(); const { toast } = useToast(); const [ref, setRef] = useState<string | null>(null);
   const save = async (patch: object) => { try { await api(`/api/leads/${lead.id}/application`, "POST", patch); inv(); toast("success", "Application updated"); } catch (e) { toast("error", (e as Error).message); } };
+  const managed = useLeadApplication(lead.id); const [createOpen, setCreateOpen] = useState(false);
+  const m = managed.data; const role = admin ? "ADMIN" : "COUNSELLOR";
   const app = data?.app; const statuses = ["NOT_STARTED", "PENDING", "VERIFIED", "REJECTED"] as const;
   const check = (label: string, key: "document_status" | "eligibility_status" | "fee_status") => <Field label={label}><Select value={app?.[key] ?? "NOT_STARTED"} onChange={(e) => save({ [key]: e.target.value })} disabled={!app?.started_at}>{statuses.map((s) => <option key={s} value={s} disabled={!admin && (s === "VERIFIED" || s === "REJECTED")}>{s.replace("_", " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase())}</option>)}</Select></Field>;
   return (
     <div className="space-y-3">
-      <Card className="p-4"><h3 className="mb-3 text-sm font-bold">Application</h3>
+      <Card className="p-4"><h3 className="mb-2 text-sm font-bold">Admission application</h3>
+        {m?.method ? <div className="flex flex-wrap items-center gap-3 text-sm"><span className="font-mono font-semibold">{m.reference_number}</span><Badge tone="info">{m.method === "ONLINE" ? "Online" : "Offline"}</Badge><Badge tone="neutral">{APP_STATUS_LABEL[m.app_status ?? "DRAFT"] ?? m.app_status}</Badge><Link className="ml-auto text-sm font-semibold text-brand-orange hover:underline" href={appHref(role, m.id)}>Open application</Link></div>
+          : <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-app-muted">No online or offline application has been created for this student.</p><Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}><FilePlus2 className="h-4 w-4" />Create application</Button></div>}
+        <CreateApplicationDialog open={createOpen} onOpenChange={setCreateOpen} role={role} lead={lead} />
+      </Card>
+      <Card className="p-4"><h3 className="mb-3 text-sm font-bold">Application tracking</h3>
         <div className="mb-3 flex flex-wrap gap-2">{!app?.started_at && <Button size="sm" variant="primary" onClick={() => save({ started: true })}>Mark application started</Button>}{app?.started_at && !app.submitted_at && <Button size="sm" variant="primary" onClick={() => save({ submitted: true })}>Mark application submitted</Button>}</div>
         <dl className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3"><KV k="Started" v={app?.started_at ? fmtDateTimeY(app.started_at) : null} /><KV k="Submitted" v={app?.submitted_at ? fmtDateTimeY(app.submitted_at) : null} /><KV k="Reference" v={app?.reference_number} /></dl>
         {app?.started_at && <div className="grid gap-3 sm:grid-cols-3">{check("Documents", "document_status")}{check("Eligibility", "eligibility_status")}{check("Fee payment", "fee_status")}</div>}

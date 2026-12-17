@@ -6,7 +6,7 @@ const rpcMock = vi.fn();
 vi.mock("@/lib/supabase/server", () => ({
   supabaseServer: async () => ({
     auth: { getUser: async () => ({ data: { user: session.user } }) },
-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: session.user ? { id: session.user.id, role: session.role, is_active: true, full_name: "T" } : null }) }) }) }),
+    from: () => ({ select: () => ({ in: async () => ({ data: [] }), eq: () => ({ maybeSingle: async () => ({ data: session.user ? { id: session.user.id, role: session.role, is_active: true, full_name: "T" } : null }) }) }) }),
     rpc: rpcMock,
   }),
 }));

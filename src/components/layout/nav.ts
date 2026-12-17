@@ -49,6 +49,7 @@ export const COUNSELLOR_NAV: NavGroup[] = [
     { label: "New Leads", href: "/counsellor/leads?view=new", icon: Sparkles, count: "new_leads", countTone: "orange" },
     { label: "Today's Follow-ups", href: "/counsellor/follow-ups?tab=today", icon: ListChecks, count: "due_today", countTone: "orange" },
     { label: "Overdue Follow-ups", href: "/counsellor/follow-ups?tab=overdue", icon: History, count: "overdue", countTone: "red" },
+    { label: "Applications", href: "/counsellor/applications", icon: BookOpenCheck },
     { label: "Calendar", href: "/counsellor/calendar", icon: CalendarDays },
     { label: "WhatsApp Inbox", href: "/counsellor/inbox", icon: Inbox, count: "unread_messages", countTone: "orange" },
     { label: "My Performance", href: "/counsellor/performance", icon: TrendingUp },
