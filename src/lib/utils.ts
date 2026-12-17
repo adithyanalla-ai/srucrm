@@ -50,3 +50,6 @@ export function duration(sec?: number | null) {
   return `${Math.round(sec / 8640) / 10} d`;
 }
 export const titleCase = (s: string) => s.toLowerCase().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+/** Assignment-target utilisation in percent. May exceed 100 (a target is informational, never a limit); null when no target is set. */
+export const targetUtilisation = (assigned: number, target: number): number | null => (target > 0 ? Math.round((assigned / target) * 1000) / 10 : null);

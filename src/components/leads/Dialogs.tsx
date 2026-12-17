@@ -31,14 +31,14 @@ export function AssignDialog({ open, onOpenChange, leadIds, onDone, reassign }: 
         <div className="space-y-3">
           <ul className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
             {(team ?? []).filter((t) => t.is_active).map((t) => {
-              const off = !t.is_available; const on = picked.includes(t.id); const full = t.assigned_today >= t.daily_capacity;
+              const off = !t.is_available; const on = picked.includes(t.id);
               return (
                 <li key={t.id}>
                   <label className={cn("flex cursor-pointer items-center gap-3 rounded-lg border p-2.5 transition", on ? "border-brand-orange bg-orange-50" : "border-app-border hover:bg-slate-50", off && "cursor-not-allowed opacity-50")}>
                     <input type="checkbox" className="h-4 w-4 accent-[#F58220]" checked={on} disabled={off} onChange={() => toggle(t.id)} />
                     <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t.full_name}{off && <span className="ml-2 text-[11px] font-medium text-warn">Unavailable</span>}</span>
                       <span className="block text-xs text-app-muted">{t.total_assigned} assigned · {t.uncontacted} uncontacted · {t.overdue} overdue</span></span>
-                    <span className={cn("text-right text-[11px] font-semibold", full ? "text-danger" : "text-app-muted")}>{t.assigned_today}/{t.daily_capacity}<br /><span className="font-normal">today{(t.assigned_today_test ?? 0) > 0 && t.assigned_today_production !== undefined && t.assigned_today === t.assigned_today_production ? ` · +${t.assigned_today_test} test` : ""}</span></span>
+                    <span className="text-right text-[11px] font-semibold text-app-muted" title="Assigned today / daily lead target (informational)">{t.assigned_today}/{t.daily_capacity}<br /><span className="font-normal">today{(t.assigned_today_test ?? 0) > 0 && t.assigned_today_production !== undefined && t.assigned_today === t.assigned_today_production ? ` · +${t.assigned_today_test} test` : ""}</span></span>
                   </label>
                 </li>
               );

@@ -175,7 +175,7 @@ describe("duplicate modes", () => {
 });
 
 describe("counsellor assignment", () => {
-  it("AUTO distributes fairly under daily capacity; the excess stays unassigned; unavailable counsellors get nothing", async () => {
+  it("AUTO distributes equally and ignores daily targets (2 and 3); unavailable counsellors get nothing", async () => {
     await adm("update public.user_profiles set daily_capacity = 50 where id=$1", [c2]);
     await adm("update public.user_profiles set daily_capacity = 2 where id=$1", [c1]);
     await adm("update public.user_profiles set daily_capacity = 3 where id=$1", [c2]);
@@ -185,13 +185,13 @@ describe("counsellor assignment", () => {
     await validate(id); await runAll(id);
     const per = await adm("select assigned_to, count(*)::int n from public.leads where import_batch_id=$1 group by 1", [id]);
     const by = Object.fromEntries(per.map((r: any) => [r.assigned_to ?? "none", r.n]));
-    expect(by[c1]).toBe(2); expect(by[c2]).toBe(3); expect(by[c3]).toBeUndefined(); expect(by.none).toBe(3);
-    expect((await batch(id)).assigned_count).toBe(5);
+    expect(by[c1]).toBe(4); expect(by[c2]).toBe(4); expect(by[c3]).toBeUndefined(); expect(by.none).toBeUndefined();   // targets 2 and 3 are only informational
+    expect((await batch(id)).assigned_count).toBe(8);
     // each counsellor sees only their own imported leads (RLS), never the other's or the unassigned ones
-    expect(await q(c1, "select id from public.leads where import_batch_id=$1", [id])).toHaveLength(2);
-    expect(await q(c2, "select id from public.leads where import_batch_id=$1", [id])).toHaveLength(3);
+    expect(await q(c1, "select id from public.leads where import_batch_id=$1", [id])).toHaveLength(4);
+    expect(await q(c2, "select id from public.leads where import_batch_id=$1", [id])).toHaveLength(4);
     expect(await q(c3, "select id from public.leads where import_batch_id=$1", [id])).toHaveLength(0);
-    expect((await adm("select count(*)::int n from public.lead_assignments where method='IMPORT'"))[0].n).toBe(5);
+    expect((await adm("select count(*)::int n from public.lead_assignments where method='IMPORT'"))[0].n).toBe(8);
     // one summary notification per counsellor, not one per lead
     expect((await adm("select count(*)::int n from public.notifications where user_id=$1 and kind='LEAD_ASSIGNED'", [c1]))[0].n).toBe(1);
   });

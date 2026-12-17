@@ -44,32 +44,31 @@ beforeAll(async () => {
 }, 180_000);
 afterAll(async () => { await db?.stop(); });
 
-describe("TASK 1 — automatic assignment respects daily capacity", () => {
+describe("TASK 1 — assignment ignores daily targets (0016: targets are informational)", () => {
   let big: string;
-  it("importing 400 leads with ONE available counsellor (capacity 50) and AUTO assigns exactly 50; 350 stay unassigned", async () => {
+  it("importing 400 leads with ONE available counsellor (target 50) and AUTO assigns every open lead; only the closed ones stay unassigned", async () => {
     const rows = Array.from({ length: 400 }, (_, i) => student("Cap Student", i, i % 16 === 0 ? { 4: "Not Interested" } : i % 4 === 1 ? { 4: "Contacted" } : i % 9 === 2 ? { 4: "Interested" } : {}));
     big = await validateAndRun(await stageBatch(rows, { amode: "AUTO" })).then(() => adm("select id from public.import_batches order by created_at desc limit 1")).then((r) => r[0].id);
     const b = (await adm("select * from public.import_batches where id=$1", [big]))[0];
-    expect(b).toMatchObject({ status: "COMPLETED", created_count: 400, assigned_count: 50 });
-    expect((await adm("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to=$2", [big, adithya]))[0].n).toBe(50);
-    expect((await adm("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to is null", [big]))[0].n).toBe(350);
-    expect((await adm("select count(*)::int n from public.lead_assignments where assigned_to=$1", [adithya]))[0].n).toBe(50);
-    expect((await adm("select warnings from public.import_rows where batch_id=$1 and assigned=false limit 1", [big]))[0].warnings[0]).toMatch(/no available counsellor under daily capacity/);
+    expect(b).toMatchObject({ status: "COMPLETED", created_count: 400, assigned_count: 375 });
+    expect((await adm("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to=$2", [big, adithya]))[0].n).toBe(375);
+    expect((await adm("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to is null and stage='NOT_INTERESTED'", [big]))[0].n).toBe(25);
+    expect((await adm("select warnings from public.import_rows where batch_id=$1 and assigned=false limit 1", [big]))[0].warnings.join(" ")).toMatch(/closed or invalid/);
   });
-  it("a second AUTO import the same day assigns nothing (remaining capacity is zero)", async () => {
+  it("a second AUTO import the same day is assigned in full, regardless of what was assigned earlier", async () => {
     const id = await stageBatch(Array.from({ length: 30 }, (_, i) => student("Second Day", i)), { amode: "AUTO" });
     await validateAndRun(id);
-    expect((await adm("select assigned_count, created_count from public.import_batches where id=$1", [id]))[0]).toEqual({ assigned_count: 0, created_count: 30 });
+    expect((await adm("select assigned_count, created_count from public.import_batches where id=$1", [id]))[0]).toEqual({ assigned_count: 30, created_count: 30 });
   });
-  it("capacity is counted across ALL assignment methods (manual assignment uses up capacity too)", async () => {
+  it("earlier manual assignments are not subtracted from a new distribution (targets 5 vs 3 already assigned)", async () => {
     const pia = await createUser(db, "Priya", "COUNSELLOR", { capacity: 5 });
-    const manual = await adm("select id from public.leads where assigned_to is null order by created_at limit 3");
+    const manual = await adm("select id from public.leads where assigned_to is null and stage not in ('NOT_INTERESTED','CLOSED','INVALID_LEAD','NOT_ELIGIBLE') order by created_at limit 3");
     await q(admin, "select public.crm_assign_leads($1::uuid[], $2)", [manual.map((m: any) => m.id), pia]);
     const id = await stageBatch(Array.from({ length: 10 }, (_, i) => student("Remaining", i)), { amode: "AUTO" });
-    await adm("update public.user_profiles set is_available=false where id=$1", [adithya]);       // only Priya is available now: 5 - 3 = 2 left
+    await adm("update public.user_profiles set is_available=false where id=$1", [adithya]);       // only Priya is available now
     await validateAndRun(id);
     await adm("update public.user_profiles set is_available=true where id=$1", [adithya]);
-    expect((await adm("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to=$2", [id, pia]))[0].n).toBe(2);
+    expect((await adm("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to=$2", [id, pia]))[0].n).toBe(10);
   });
   it("Keep Unassigned (NONE) never assigns, even with available counsellors and a configured auto-assignment setting", async () => {
     await adm("update public.app_settings set value = jsonb_set(value, '{enabled}', 'true') where key='auto_assignment'");
@@ -80,14 +79,14 @@ describe("TASK 1 — automatic assignment respects daily capacity", () => {
     expect((await adm("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to is not null", [id]))[0].n).toBe(0);
     expect((await adm("select count(*)::int n from public.lead_assignments"))[0].n).toBe(before);
   });
-  it("SINGLE and COLUMN assignment stop at the counsellor's capacity unless an administrator explicitly overrides it", async () => {
+  it("SINGLE and COLUMN assignment are not limited by the counsellor's target (10); the legacy override flag changes nothing", async () => {
     const cap = await createUser(db, "Capped", "COUNSELLOR", { capacity: 10 });
     const s = await stageBatch(Array.from({ length: 25 }, (_, i) => student("Single Cap", i)), { amode: "SINGLE", assignTo: cap });
     await validateAndRun(s);
-    expect((await adm("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to=$2", [s, cap]))[0].n).toBe(10);
+    expect((await adm("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to=$2", [s, cap]))[0].n).toBe(25);
     const col = await stageBatch(Array.from({ length: 6 }, (_, i) => student("Column Cap", i, { 5: "Capped" })), { amode: "COLUMN" });
     await validateAndRun(col);
-    expect((await adm("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to is not null", [col]))[0].n).toBe(0);   // capacity already used up
+    expect((await adm("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to=$2", [col, cap]))[0].n).toBe(6);
     const o = await stageBatch(Array.from({ length: 12 }, (_, i) => student("Override", i)), { amode: "SINGLE", assignTo: cap, override: true });
     await validateAndRun(o);
     expect((await adm("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to=$2", [o, cap]))[0].n).toBe(12);
@@ -178,7 +177,7 @@ describe("TASK 3 — testing mode and production/test isolation", () => {
     expect((await adm("select count(*)::int n from public.call_logs where lead_id=$1", [t.id]))[0].n).toBe(1);
     expect((await adm("select count(*)::int n from public.follow_ups where lead_id=$1 and status='PENDING'", [t.id]))[0].n).toBe(1);
     expect((await stats("TEST", adithya)).total_unique).toBe(2);
-    expect((await stats(undefined, adithya)).total_unique).toBe(50);
+    expect((await stats(undefined, adithya)).total_unique).toBe((await adm("select count(*)::int n from public.leads where assigned_to=$1 and not is_synthetic and deleted_at is null", [adithya]))[0].n);   // daily targets never cap what a counsellor owns
   });
   it("only administrators can flag or unflag a batch, and flagging is reversible and audited", async () => {
     await expect(q(adithya, "select public.crm_set_batch_test_flag($1,true)", [testBatch])).rejects.toMatchObject({ message: expect.stringMatching(/Administrator permission/) });

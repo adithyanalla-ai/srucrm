@@ -147,13 +147,13 @@ describe("a production import can be deleted without marking it as test first", 
 });
 
 describe("capacity buckets for auto-assignment and import", () => {
-  it("a test batch with AUTO assignment uses test capacity only and never blocks production", async () => {
+  it("targets of 2 do not limit AUTO assignment: test and production batches are each distributed in full, equally", async () => {
     await adm("update public.user_profiles set is_available=false where id = any($1::uuid[])", [[adithya, bina]]);
     await createUser(db, "Cara", "COUNSELLOR", { capacity: 2 }); await createUser(db, "Dev", "COUNSELLOR", { capacity: 2 });
     const t = await importBatch(rows("Cap Test", 6), { test: true, campaign: "cap-test", mode: "AUTO", override: false });
-    expect(await n("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to is not null", [t])).toBe(4);   // 2 counsellors x capacity 2
+    expect(await n("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to is not null", [t])).toBe(6);   // targets (2 each) are informational
     const p = await importBatch(rows("Cap Prod", 4), { campaign: "cap-prod", mode: "AUTO", override: false });
-    expect(await n("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to is not null", [p])).toBe(4);   // production bucket was empty
+    expect(await n("select count(*)::int n from public.leads where import_batch_id=$1 and assigned_to is not null", [p])).toBe(4);
   });
 });
 

@@ -3,6 +3,16 @@ import { Client } from "pg";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import net from "node:net";
+
+/**
+ * Asks the OS for a free TCP port (instead of guessing a random one). A guessed port could collide with another embedded database started in
+ * the same test (two startDb() calls) or by a parallel test file — the cause of the intermittent "Unknown Error undefined" start failure.
+ */
+export const freePort = () => new Promise<number>((resolve, reject) => {
+  const s = net.createServer(); s.unref(); s.on("error", reject);
+  s.listen(0, "127.0.0.1", () => { const p = (s.address() as net.AddressInfo).port; s.close(() => resolve(p)); });
+});
 
 const MIGRATIONS = path.resolve(__dirname, "../../supabase/migrations");
 
@@ -39,7 +49,7 @@ export async function startDb(opts: { upTo?: string } = {}): Promise<TestDb> {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), "sru-pg-"));
   fs.chmodSync(parent, 0o777); // Postgres refuses to run as root; embedded-postgres drops to the "postgres" user when needed
   const dir = path.join(parent, "data");
-  const port = 20000 + Math.floor(Math.random() * 19000);
+  const port = await freePort();
   const pg = new EmbeddedPostgres({ databaseDir: dir, user: "postgres", password: "pw", port, persistent: false, onLog: () => {}, onError: () => {} });
   await pg.initialise();
   await pg.start();

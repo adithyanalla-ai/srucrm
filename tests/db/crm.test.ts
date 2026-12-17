@@ -342,7 +342,7 @@ describe("TEST 10 — concurrency and consistency", () => {
 });
 
 describe("assignment rules", () => {
-  it("round-robin respects availability, activity and daily capacity when enabled", async () => {
+  it("round-robin respects availability and activity but NOT daily targets when enabled", async () => {
     await db.as(admin, (c) => c.query(`select public.crm_set_setting('auto_assignment', '{"enabled": true, "last_index": -1}')`));
     const rr1 = await createUser(db, "RR One", "COUNSELLOR", { capacity: 2 });
     const rr2 = await createUser(db, "RR Two", "COUNSELLOR", { capacity: 2 });
@@ -353,8 +353,10 @@ describe("assignment rules", () => {
       const r = await ingest(website({ external_id: `rr-${i}`, full_name: `Round Robin ${i}`, mobile: `+9193000${String(10000 + i)}` }));
       owners.push((await rows(admin, "select assigned_to from public.leads where id=$1", [r.lead_id]))[0].assigned_to);
     }
-    expect(owners.slice(0, 4).sort()).toEqual([rr1, rr1, rr2, rr2].sort());      // alternates until each hits capacity 2
-    expect(owners[4]).toBeNull();                                                   // everyone full → stays unassigned
+    expect(owners.slice(0, 4).sort()).toEqual([rr1, rr1, rr2, rr2].sort());      // alternates
+    expect(owners[4]).toBeTruthy();                                                 // daily targets (2) are informational: the 5th lead is still assigned
+    expect([rr1, rr2]).toContain(owners[4]);
+    expect(owners.filter((o) => o === rr1).length - owners.filter((o) => o === rr2).length).toBeLessThanOrEqual(1);
     await db.as(admin, (c) => c.query(`select public.crm_set_setting('auto_assignment', '{"enabled": false}')`));
     await db.admin.query("update public.user_profiles set is_available=true where id in ($1,$2)", [cA, cB]);
     const off = await ingest(website({ external_id: "rr-off", full_name: "No Auto", mobile: "+919300099999" }));

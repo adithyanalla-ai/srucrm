@@ -76,7 +76,7 @@ describe("import list (Manage Imports)", () => {
     const all = (await one(admin, "select public.crm_import_batches_overview() r")).r as any[];
     const m = all.find((x) => x.id === b);
     expect(m).toMatchObject({ file_name: "Listing Campaign.csv", campaign_name: "Listing Campaign", source_category: "Educational Expo", uploaded_by: "Admin One", total_rows: 7, created_count: 7,
-      classification: "PRODUCTION", cleanup_status: "NONE", leads_now: 7, assigned_now: 7, unassigned_now: 0, contacted_now: 1, applications_now: 0, confirmed_now: 0, status: "COMPLETED" });
+      classification: "PRODUCTION", cleanup_status: "NONE", leads_now: 7, assigned_now: 6, unassigned_now: 1, contacted_now: 1, applications_now: 0, confirmed_now: 0, status: "COMPLETED" });
     expect(m.batch_code).toBeTruthy(); expect(all[0].created_at >= all[all.length - 1].created_at).toBe(true);
   });
 });
@@ -271,7 +271,7 @@ describe("dashboard reconciliation after cleanup", () => {
         const b1 = await importBatch([...rows("Zero A", 15), row("Zero Closed", { stage: "Not Interested" })], { assignTo: c, campaign: "Z1" });
         const b2 = await importBatch(rows("Zero B", 10), { campaign: "Z2" });
         const stats = async (u: string, scope = "ALL") => (await one(u, "select public.crm_dashboard_stats('2000-01-01','2100-01-01',$1) s", [scope])).s;
-        expect((await stats(a)).total_unique).toBe(26); expect((await stats(c)).total_unique).toBe(16);
+        expect((await stats(a)).total_unique).toBe(26); expect((await stats(c)).total_unique).toBe(15);
         expect((await stats(a)).current_assigned + (await stats(a)).current_unassigned_open + (await stats(a)).current_unassigned_closed).toBe(26);
         expect(await execute([b1, b2], PHRASE, 26, 0)).toMatchObject({ leads_deleted: 26 });
         for (const u of [a, c]) {

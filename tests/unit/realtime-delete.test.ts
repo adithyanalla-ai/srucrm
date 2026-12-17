@@ -27,4 +27,10 @@ describe("realtime delete synchronisation", () => {
     expect(bump.mock.calls[0][1]).toEqual(expect.arrayContaining(["follow-ups", "calendar", "nav-counts"]));
     expect(bump.mock.calls[1][1]).toEqual(expect.arrayContaining(["calls", "team"]));
   });
+  it("an assignment change (leads UPDATE) reconciles dashboards, lists, counsellor management, team performance, sidebar counts and import history", () => {
+    const { ch, handlers } = fakeChannel(); const bump = vi.fn(); bindCrmListeners(ch, bump);
+    handlers.find((h) => h.table === "leads")!.cb(); handlers.find((h) => h.table === "import_batches")!.cb();
+    expect(bump.mock.calls[0][1]).toEqual(expect.arrayContaining(["stats", "leads", "team", "nav-counts", "performance", "queue", "pipeline", "assignment-audit"]));
+    expect(bump.mock.calls[1][1]).toEqual(expect.arrayContaining(["import-overview", "import-batches"]));
+  });
 });

@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import type { TestDb } from "./harness";
+import { freePort, type TestDb } from "./harness";
 
 /** A real PostgREST in front of the test database, so RPC calls are resolved by NAMED arguments exactly as in Supabase. */
 export const POSTGREST_BIN = process.env.POSTGREST_BIN ?? "/tmp/pgrst/postgrest";
@@ -12,7 +12,7 @@ export const jwt = (claims: Record<string, unknown>) => { const h = `${b64({ alg
 
 export interface Rest { url: string; stop: () => Promise<void>; reload: (db: TestDb) => Promise<void>; get: (path: string, token?: string | null) => Promise<{ status: number; body: any }>; rpc: (fn: string, args: object, token?: string | null) => Promise<{ status: number; body: any }>; }
 export async function startPostgrest(db: TestDb): Promise<Rest> {
-  const port = 41000 + Math.floor(Math.random() * 9000);
+  const port = await freePort();
   const env = { NODE_ENV: "test" as const, PATH: process.env.PATH ?? "", PGRST_DB_URI: `postgres://postgres:pw@localhost:${db.port}/crm`, PGRST_DB_SCHEMAS: "public", PGRST_DB_ANON_ROLE: "anon", PGRST_JWT_SECRET: SECRET, PGRST_SERVER_HOST: "127.0.0.1", PGRST_SERVER_PORT: String(port), PGRST_DB_POOL: "3" };
   const proc: ChildProcess = spawn(POSTGREST_BIN, [], { env, stdio: "ignore" });
   const url = `http://127.0.0.1:${port}`;

@@ -34,7 +34,7 @@ export function ImportWizard() {
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [source, setSource] = useState<string>("Bulk Import"); const [campaign, setCampaign] = useState(""); const [year, setYear] = useState(2027);
   const [dup, setDup] = useState<"MATCH" | "SKIP">("MATCH"); const [amode, setAmode] = useState<"NONE" | "SINGLE" | "AUTO" | "COLUMN">("NONE"); const [assignTo, setAssignTo] = useState("");
-  const [consent, setConsent] = useState(false); const [isTest, setIsTest] = useState(false); const [override, setOverride] = useState(false); const [progress, setProgress] = useState<{ label: string; pct: number } | null>(null);
+  const [consent, setConsent] = useState(false); const [isTest, setIsTest] = useState(false); const [progress, setProgress] = useState<{ label: string; pct: number } | null>(null);
   const [filter, setFilter] = useState("ATTENTION"); const [rows, setRows] = useState<RowInfo[]>([]);
   const [running, setRunning] = useState(false); const [paused, setPaused] = useState(false);
   const { data: dir } = useDirectory(); const inv = useInvalidateCrm(); const dropRef = useRef<HTMLInputElement>(null);
@@ -71,7 +71,7 @@ export function ImportWizard() {
   const validate = async () => {
     if (!info) return; setErr(null); setBusy(true); setProgress({ label: "Saving settings…", pct: 5 });
     try {
-      await api(`/api/import/batches/${info.batch_id}`, "PATCH", { mapping, source_category: source, campaign_name: campaign, admission_year: year, duplicate_mode: dup, assignment_mode: amode, assign_to: amode === "SINGLE" ? assignTo : null, consent_confirmed: consent, is_test: isTest, override_capacity: override && amode !== "AUTO" && amode !== "NONE" });
+      await api(`/api/import/batches/${info.batch_id}`, "PATCH", { mapping, source_category: source, campaign_name: campaign, admission_year: year, duplicate_mode: dup, assignment_mode: amode, assign_to: amode === "SINGLE" ? assignTo : null, consent_confirmed: consent, is_test: isTest && amode !== "AUTO" && amode !== "NONE" });
       let done = false, n = 0;
       while (!done) { const r = await api<{ done: boolean; validated: number }>(`/api/import/batches/${info.batch_id}/validate`, "POST", {}); n += r.validated; done = r.done; setProgress({ label: `Checking rows… ${n.toLocaleString("en-IN")} of ${info.total_rows.toLocaleString("en-IN")}`, pct: Math.min(95, 10 + (n / Math.max(1, info.total_rows)) * 85) }); }
       const b = await loadBatch(info.batch_id); await loadRows(info.batch_id, "ATTENTION"); setFilter("ATTENTION"); setStep(3);
@@ -162,10 +162,10 @@ export function ImportWizard() {
               {([["MATCH", "Match them and record a repeat enquiry (recommended). Their owner, status and history stay unchanged."], ["SKIP", "Skip them and list them in the report."]] as const).map(([v, l]) => <label key={v} className="flex items-start gap-2 text-sm"><input type="radio" name="dup" className="mt-1 accent-[#F58220]" checked={dup === v} onChange={() => setDup(v)} />{l}</label>)}
               <p className="text-xs text-app-muted">A shared mobile or e-mail with a different name (a parent&apos;s phone) is never merged: it is imported as a new lead and sent to Duplicate Review.</p></fieldset>
             <fieldset className="space-y-1.5"><legend className="text-sm font-semibold">Counsellor assignment for NEW leads</legend>
-              {([["NONE", "Keep unassigned"], ["SINGLE", "Assign all new leads to one counsellor"], ["AUTO", "Distribute fairly among available counsellors (respects daily capacity; the rest stay unassigned)"], ["COLUMN", "Use the Assigned Counsellor column"]] as const).map(([v, l]) => <label key={v} className="flex items-start gap-2 text-sm"><input type="radio" name="am" className="mt-1 accent-[#F58220]" checked={amode === v} onChange={() => setAmode(v)} />{l}</label>)}
+              {([["NONE", "Keep unassigned"], ["SINGLE", "Assign all new leads to one counsellor"], ["AUTO", "Distribute equally among available counsellors"], ["COLUMN", "Use the Assigned Counsellor column"]] as const).map(([v, l]) => <label key={v} className="flex items-start gap-2 text-sm"><input type="radio" name="am" className="mt-1 accent-[#F58220]" checked={amode === v} onChange={() => setAmode(v)} />{l}</label>)}
               {amode === "SINGLE" && <Select aria-label="Counsellor" value={assignTo} onChange={(e) => setAssignTo(e.target.value)} className="max-w-xs"><option value="">Choose a counsellor…</option>{counsellors.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}</Select>}
-              {(amode === "SINGLE" || amode === "COLUMN") && <label className="flex items-start gap-2 rounded-lg bg-amber-50 p-2 text-xs"><input type="checkbox" className="mt-0.5 accent-[#F58220]" checked={override} onChange={(e) => setOverride(e.target.checked)} /><span>Ignore the counsellor&apos;s daily capacity. <b>Leave unticked</b> so leads beyond the remaining capacity stay unassigned instead of overloading the counsellor.</span></label>}
-              {amode !== "NONE" && !override && <p className="text-xs text-app-muted">Assignment respects each counsellor&apos;s remaining daily capacity (and availability). Anything beyond it stays unassigned.</p>}
+              {amode === "AUTO" && <p className="text-xs text-app-muted">All eligible new leads will be distributed equally among active and available counsellors without daily assignment limits.</p>}
+              {amode !== "NONE" && <p className="text-xs text-app-muted">Daily targets are used for performance monitoring only. They do not restrict lead assignment. Closed or invalid leads and unavailable counsellors are never assigned.</p>}
               <p className="text-xs text-app-muted">Existing leads are never reassigned by an import.</p></fieldset>
             <label className={cn("flex items-start gap-2 rounded-lg border p-2.5 text-sm", isTest ? "border-brand-orange bg-orange-50" : "border-app-border")}><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#F58220]" checked={isTest} onChange={(e) => setIsTest(e.target.checked)} />
               <span><b>This is a TEST import</b> (fictional students). Test leads are marked, left out of production admissions figures and can never be messaged. Genuine students already in the CRM are not touched by a test import.</span></label>
