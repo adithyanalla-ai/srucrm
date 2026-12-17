@@ -7,7 +7,7 @@
  * A future university-specific theme changes UNIVERSITY only; no interface redesign is needed. (No multi-tenancy is implied here.)
  */
 export const PRODUCT = {
-  name: "Eject CRM",
+  name: "CRM",
   company: "Eject Solutions",
   attribution: "by Eject Solutions",
   tagline: "You Reveal, We Resolve",

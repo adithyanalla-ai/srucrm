@@ -1,7 +1,7 @@
-# Eject CRM — by Eject Solutions
+# CRM — by Eject Solutions
 
 Admissions CRM (provided by Eject Solutions) used by **Shri Rawatpura Sarkar University, Raipur — Admissions 2027**. It sits behind the public landing page (https://sruraipur.vercel.app) and gathers every enquiry — Meta Lead Ads, the website, WhatsApp Business, manual entry and CSV/Excel imports — into one Postgres database with two workspaces:
-Branding lives in `src/lib/brand.ts` (product: Eject CRM; university: configured separately and kept on application forms, PDFs and records).
+Branding lives in `src/lib/brand.ts` (product: CRM by Eject Solutions; university: configured separately and kept on application forms, PDFs and records).
 
 
 * **Admin workspace** (`/admin`) — all leads, assignment, pipeline, team performance, analytics, integrations, import/export, audit logs, settings.
