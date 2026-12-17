@@ -16,7 +16,6 @@ Vercel → your CRM project → Settings → Environment Variables → add for *
 | `CRON_SECRET` | C | Make one: any 32+ random characters (e.g. a password-manager generated string, or `openssl rand -hex 32`) | Vercel **and** Supabase Vault (as `crm_cron_secret`) | Yes | **Server only** |
 | `WEBSITE_INGEST_TOKEN` | F (website leads) | Random token; must equal `CRM_LEAD_TOKEN` on your landing page | Vercel | When website form is connected | Server only |
 | `WEBSITE_WEBHOOK_SECRET` | F | Optional HMAC secret; equals `LEAD_WEBHOOK_SECRET` on the landing page | Vercel | Optional | Server only |
-| `FORMSPREE_WEBHOOK_TOKEN` | F | Optional shared token for Formspree forwarding (paid plan) | Vercel | Optional | Server only |
 | `META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_PAGE_ACCESS_TOKEN` | D | Meta developer app (Lead Ads). Verify token = any string you choose | Vercel | Later | Server only |
 | `META_GRAPH_API_VERSION` | D | Default `v21.0` | Vercel | No | Server only |
 | `META_MARKETING_ACCESS_TOKEN`, `META_AD_ACCOUNT_ID` | D/F | Ad-spend reporting (optional) | Vercel | Later | Server only |

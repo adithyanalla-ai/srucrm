@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
+import { ActionLink } from "@/components/ui/ActionLink";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Input, Select, Card, CardHeader, Skeleton, ErrorState } from "@/components/ui/primitives";
 import { RANGE_OPTIONS, resolveRange, type RangeKey } from "@/lib/dates";
@@ -28,7 +28,7 @@ export { scopeFlag };
 
 export function Stat({ label, value, sub, href, tone }: { label: string; value: React.ReactNode; sub?: string; href?: string; tone?: "red" | "orange" | "green" }) {
   const body = <><p className="text-[11px] font-semibold uppercase tracking-wide text-app-muted">{label}</p><p className={cn("mt-1 text-2xl font-extrabold tabular-nums", tone === "red" && "text-danger", tone === "orange" && "text-brand-accent", tone === "green" && "text-success")}>{value}</p>{sub && <p className="mt-0.5 text-xs text-app-muted">{sub}</p>}</>;
-  return href ? <Link href={href} className="block rounded-xl border border-app-border bg-white p-4 shadow-card transition hover:border-brand-yellow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-orange">{body}</Link> : <div className="rounded-xl border border-app-border bg-white p-4 shadow-card">{body}</div>;
+  return href ? <ActionLink href={href} className="block rounded-xl border border-app-border bg-white p-4 shadow-card transition hover:border-brand-yellow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-orange">{body}</ActionLink> : <div className="rounded-xl border border-app-border bg-white p-4 shadow-card">{body}</div>;
 }
 export const StatGrid = ({ children }: { children: React.ReactNode }) => <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">{children}</div>;
 

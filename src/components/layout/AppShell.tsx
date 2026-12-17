@@ -2,7 +2,7 @@
 import { PRODUCT, UNIVERSITY } from "@/lib/brand";
 import { BrandLockup } from "@/components/brand-lockup";
 import Image from "next/image";
-import Link from "next/link";
+import { ActionLink } from "@/components/ui/ActionLink";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Bell, ChevronsLeft, ChevronsRight, LogOut, Menu, Search, Wifi, WifiOff, X } from "lucide-react";
@@ -43,14 +43,14 @@ function NavList({ groups, collapsed, onNavigate }: { groups: NavGroup[]; collap
               const active = isActive(it, path, sp); const n = it.count ? counts?.[it.count] ?? 0 : 0;
               return (
                 <li key={it.href}>
-                  <Link href={it.href} onClick={onNavigate} title={collapsed ? it.label : undefined} aria-current={active ? "page" : undefined}
+                  <ActionLink href={it.href} onClick={onNavigate} title={collapsed ? it.label : undefined} aria-current={active ? "page" : undefined}
                     className={cn("group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-semibold transition", active ? "bg-brand-yellow text-brand-charcoal shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-brand-charcoal", collapsed && "justify-center px-0")}>
                     <it.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
                     {!collapsed && <span className="flex-1 truncate">{it.label}</span>}
                     {n > 0 && (!collapsed ? (
                       <span className={cn("min-w-[20px] rounded-full px-1.5 py-0.5 text-center text-[10px] font-bold", active ? "bg-brand-charcoal/15 text-brand-charcoal" : it.countTone === "red" ? "bg-danger text-white" : "bg-brand-yellow text-[#B45309]")}>{n > 999 ? "999+" : n}</span>
                     ) : <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-danger" aria-label={`${n} pending`} />)}
-                  </Link>
+                  </ActionLink>
                 </li>
               );
             })}
@@ -84,9 +84,9 @@ function GlobalSearch({ base }: { base: string }) {
         <div className="absolute left-0 right-0 top-11 z-30 overflow-hidden rounded-xl border border-app-border bg-white shadow-xl">
           {isFetching && !data ? <div className="space-y-2 p-3"><Skeleton className="h-8" /><Skeleton className="h-8" /></div>
             : data?.length ? <ul role="listbox">{data.map((l) => (
-              <li key={l.id}><Link href={`${base}/leads/${l.id}`} onClick={() => { setOpen(false); setQ(""); }} className="flex items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-slate-50">
+              <li key={l.id}><ActionLink href={`${base}/leads/${l.id}`} onClick={() => { setOpen(false); setQ(""); }} className="flex items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-slate-50">
                 <span className="min-w-0"><span className="block truncate font-semibold">{l.full_name}</span><span className="block truncate text-xs text-app-muted">{l.lead_code} · {l.mobile ?? "no mobile"} · {l.programme ?? "—"}</span></span>
-              </Link></li>))}</ul>
+              </ActionLink></li>))}</ul>
               : <p className="px-3 py-4 text-center text-xs text-app-muted">No leads match “{term}”.</p>}
         </div>
       )}
@@ -125,7 +125,7 @@ function NotificationBell({ base }: { base: string }) {
                   <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold leading-tight">{n.title}</span>{n.body && <span className="block truncate text-xs text-app-muted">{n.body}</span>}<span className="text-[11px] text-slate-400">{relativeTime(n.created_at)}</span></span>
                 </button></li>))}
           </ul>
-          <Link href={`${base}/notifications`} onClick={() => setOpen(false)} className="block border-t border-app-border px-3 py-2 text-center text-xs font-semibold text-brand-charcoal hover:bg-slate-50">View all notifications</Link>
+          <ActionLink href={`${base}/notifications`} onClick={() => setOpen(false)} className="block border-t border-app-border px-3 py-2 text-center text-xs font-semibold text-brand-charcoal hover:bg-slate-50">View all notifications</ActionLink>
         </div>
       )}
     </div>
@@ -167,9 +167,9 @@ function Shell({ profile, children }: { profile: Profile; children: React.ReactN
 
   const Brand = ({ small }: { small?: boolean }) => (
     <div className="px-3 pb-2 pt-4">
-      <Link href={`${base}/dashboard`} aria-label={`${PRODUCT.name} ${PRODUCT.attribution}`} className="flex">
+      <ActionLink href={`${base}/dashboard`} aria-label={`${PRODUCT.name} ${PRODUCT.attribution}`} className="flex">
         {small ? <Image src={PRODUCT.logo.src} alt="" width={PRODUCT.logo.width} height={PRODUCT.logo.height} className="h-auto w-[44px]" priority /> : <BrandLockup size="sm" />}
-      </Link>
+      </ActionLink>
       {!small && (
         <div className="mt-3 flex items-center gap-2 rounded-lg border border-app-border bg-app-bg px-2 py-1.5">
           <Image src={UNIVERSITY.logo.src} alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded-full" />
@@ -219,9 +219,9 @@ function Shell({ profile, children }: { profile: Profile; children: React.ReactN
           <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-app-border bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
             {COUNSELLOR_MOBILE_NAV.map((it) => {
               const active = path === it.href || path.startsWith(it.href + "/"); const n = it.count ? counts?.[it.count] ?? 0 : 0;
-              return <Link key={it.href} href={it.href} aria-current={active ? "page" : undefined} className={cn("relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold", active ? "text-brand-charcoal" : "text-slate-500")}>
+              return <ActionLink key={it.href} href={it.href} aria-current={active ? "page" : undefined} className={cn("relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold", active ? "text-brand-charcoal" : "text-slate-500")}>
                 <it.icon className="h-5 w-5" />{it.label}{n > 0 && <span className="absolute right-[calc(50%-18px)] top-1.5 min-w-4 rounded-full bg-danger px-1 text-center text-[9px] font-bold text-white">{n > 99 ? "99+" : n}</span>}
-              </Link>;
+              </ActionLink>;
             })}
           </nav>
         )}

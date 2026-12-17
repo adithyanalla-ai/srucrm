@@ -12,7 +12,7 @@ const reply = (b: unknown, status = 200) => NextResponse.json(b, { status, heade
 /**
  * Central website ingestion. Called SERVER-TO-SERVER by the landing page (CRM_LEAD_ENDPOINT + CRM_LEAD_TOKEN) — the token never reaches a browser.
  * Auth: `Authorization: Bearer <WEBSITE_INGEST_TOKEN>`; if `x-sru-signature` is sent and WEBSITE_WEBHOOK_SECRET is set it must also verify.
- * Idempotency: the landing page's submission_id (also sent as `Idempotency-Key`) is the unique event id shared with Formspree.
+ * Idempotency: the landing page's submission_id (also sent as `Idempotency-Key`) is the unique event id; a replay is counted and never re-processed.
  */
 export async function POST(req: NextRequest) {
   if (!hasServiceRole() || !process.env.WEBSITE_INGEST_TOKEN) return reply({ ok: false, code: "not_configured", message: "Website ingestion is not configured." }, 503);

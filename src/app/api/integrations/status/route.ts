@@ -5,7 +5,6 @@ import { appUrl, websiteUrl } from "@/lib/server/app-url";
 export const dynamic = "force-dynamic";
 const REQUIRED: Record<string, string[]> = {
   WEBSITE: ["WEBSITE_INGEST_TOKEN"],
-  FORMSPREE: ["FORMSPREE_WEBHOOK_TOKEN"],
   META_LEADS: ["META_APP_SECRET", "META_VERIFY_TOKEN", "META_PAGE_ACCESS_TOKEN"],
   META_MARKETING: ["META_MARKETING_ACCESS_TOKEN", "META_AD_ACCOUNT_ID"],
   WHATSAPP: ["WHATSAPP_ACCESS_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_APP_SECRET"],
@@ -26,5 +25,5 @@ export const GET = handler(async (req) => {
     if (e.processed_at && e.status === "PROCESSED" && (!s.lastProcessedAt || e.processed_at > s.lastProcessedAt)) s.lastProcessedAt = e.processed_at;
     if (e.status === "FAILED") { s.failed++; failedBy[e.provider] = (failedBy[e.provider] ?? 0) + 1; if (e.next_retry_at) s.retrying++; else s.exhausted++; }
   }
-  return { present, rows, failedBy, summary, serviceRole: hasServiceRole(), urls: { app: appUrl(req.url), website: websiteUrl(), websiteEndpoint: `${appUrl(req.url)}/api/leads/website`, formspreeEndpoint: `${appUrl(req.url)}/api/webhooks/formspree` } };
+  return { present, rows, failedBy, summary, serviceRole: hasServiceRole(), urls: { app: appUrl(req.url), website: websiteUrl(), websiteEndpoint: `${appUrl(req.url)}/api/leads/website` } };
 });

@@ -18,6 +18,7 @@ export function bearerOk(header: string | null, token: string | undefined): bool
   return !!m && safeEqual(m[1].trim(), token);
 }
 
+/** FORMSPREE is LEGACY: Formspree was discontinued; the value remains only so historical events/rows stay readable and recoverable. */
 export type Provider = "META_LEADS" | "WEBSITE" | "FORMSPREE" | "WHATSAPP" | "AI_CALLING";
 const MAX_ATTEMPTS = 8;
 // Student enquiries must not be abandoned after a few hours of CRM downtime: ~10 days of retries (back-off is capped at 6 h) before an administrator is alerted.
@@ -33,6 +34,7 @@ export async function recordEvent(provider: Provider, eventId: string, eventType
   const ins = await db.from("webhook_events").insert({ provider, external_event_id: eventId, event_type: eventType, payload: payload as never, signature_valid: signatureValid, status: "RECEIVED" }).select("id, status, attempts").single();
   if (!ins.error) return { id: ins.data.id as string, replay: false as const, attempts: 0 };
   if (ins.error.code !== "23505") throw new Error(`webhook persistence failed: ${ins.error.message}`);
+  await db.rpc("crm_webhook_note_replay", { p_provider: provider, p_event_id: eventId });          // counted for the monitoring panel; the replay itself never re-processes
   const ex = await db.from("webhook_events").select("id, status, attempts").eq("provider", provider).eq("external_event_id", eventId).single();
   if (ex.error) throw new Error(ex.error.message);
   const done = ex.data.status === "PROCESSED" || ex.data.status === "IGNORED";

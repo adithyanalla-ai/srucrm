@@ -42,11 +42,6 @@ export const POST = handler(async (req, { params }) => {
       const { data } = await db.from("webhook_events").select("id").eq("provider", "WEBSITE").eq("status", "PROCESSED").limit(1);
       return data?.length ? set("CONNECTED", null) : set("NOT_CONFIGURED", "The endpoint is reachable and the token is set, but no real website submission has been received yet. Submit the landing-page form once to verify the whole path.");
     }
-    case "FORMSPREE": {
-      if (!process.env.FORMSPREE_WEBHOOK_TOKEN) return set("NOT_CONFIGURED", "Optional: set FORMSPREE_WEBHOOK_TOKEN only if you forward Formspree submissions by webhook (paid plan). Direct website ingestion works without it.");
-      const { data } = await db.from("webhook_events").select("id").eq("provider", "FORMSPREE").eq("status", "PROCESSED").limit(1);
-      return data?.length ? set("CONNECTED", null) : set("NOT_CONFIGURED", "Token is set, but Formspree has not delivered a submission yet.");
-    }
     case "AI_CALLING": {
       if (!process.env.AI_CALLING_WEBHOOK_SECRET) return set("NOT_CONFIGURED", "No AI calling provider is connected. The endpoint is ready for a future provider.");
       const { data } = await db.from("webhook_events").select("id").eq("provider", "AI_CALLING").eq("status", "PROCESSED").limit(1);

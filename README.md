@@ -62,15 +62,14 @@ Seeded records are flagged `is_synthetic`, use `@example.invalid` emails and pla
 ### 2.5 Deploy to Vercel
 Import the repository, set the environment variables, deploy. `vercel.json` contains no crons (Vercel Hobby allows daily crons only); recurring jobs run on Supabase Cron.
 
-## 3. Connecting the landing page (Formspree stays intact)
-The landing page already supports a server-side CRM fan-out. **No landing-page code change is needed** — only environment variables on that project:
+## 3. Connecting the landing page (CRM-only)
+Formspree is discontinued; the CRM is the only destination. Set on the website project (server-side only):
 ```
-NEXT_PUBLIC_LEAD_DELIVERY=server
 CRM_LEAD_ENDPOINT=https://<your-crm-domain>/api/leads/website
 CRM_LEAD_TOKEN=<same value as WEBSITE_INGEST_TOKEN here>
+CRM_OUTBOX_URL / CRM_OUTBOX_ANON_KEY / CRM_OUTBOX_SECRET   # database outbox used when the CRM app is briefly unreachable (migration 0022)
 ```
-Formspree remains the critical delivery; the CRM call is non-critical and idempotent (`submission_id` is the key). Until these are set the website feeds only Formspree. After setting them, submit the form once and confirm the lead appears — only then does the Integrations page show *Connected*.
-Optional second path: a Formspree webhook to `/api/webhooks/formspree?token=<FORMSPREE_WEBHOOK_TOKEN>` (paid Formspree plans).
+A student sees success only if the CRM or the outbox stored the enquiry. Remove `NEXT_PUBLIC_FORMSPREE_ENDPOINT`, `NEXT_PUBLIC_LEAD_DELIVERY` (website) and `FORMSPREE_WEBHOOK_TOKEN`, `FORMSPREE_ENDPOINT`, `WEBSITE_ORIGIN` (CRM); they are ignored.
 
 ## 4. Meta Lead Ads
 1. Create a Meta app (Business), add **Webhooks**, subscribe your Page to `leadgen`.
@@ -95,7 +94,7 @@ Official API only (no scraping). Webhook `https://<crm>/api/webhooks/whatsapp` w
 ## 8. What has and has not been verified
 **Verified (automated, in this repo):** SQL migrations apply cleanly on a real PostgreSQL; business rules, RLS isolation, idempotency, concurrency and atomicity (tests above); TypeScript, ESLint and a production `next build` pass.
 
-**Not verified — requires your accounts:** a live Supabase project (Auth emails, Realtime delivery, PostgREST grants as seen through the Supabase API), a Vercel deployment, real Meta/WhatsApp credentials and webhooks, a real Formspree/landing-page submission, and browser rendering at phone/tablet/desktop widths. Treat these as acceptance steps for first deployment (§2–§5).
+**Not verified — requires your accounts:** a live Supabase project (Auth emails, Realtime delivery, PostgREST grants as seen through the Supabase API), a Vercel deployment, real Meta/WhatsApp credentials and webhooks, a real landing-page submission, and browser rendering at phone/tablet/desktop widths. Treat these as acceptance steps for first deployment (§2–§5).
 
 
 ## Supabase Cron (recurring jobs)

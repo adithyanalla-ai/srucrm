@@ -5,12 +5,11 @@ import { processMetaLead } from "@/lib/server/meta";
 import { processInboundMessage } from "@/lib/server/whatsapp";
 import { ingestLead, websiteToIngest, type WebsiteSubmission } from "@/lib/server/ingest";
 import { websiteLeadSchema } from "@/lib/schemas";
-import { retryFormspreeMirrors } from "@/lib/server/mirror";
 
 const BATCH = 50;
 
 /**
- * Retries FAILED webhook events whose back-off has elapsed (attempt cap + back-off live in finishEvent: 8 attempts; 48 for website/Formspree enquiries).
+ * Retries FAILED webhook events whose back-off has elapsed (attempt cap + back-off live in finishEvent: 8 attempts; 48 for website enquiries — this includes enquiries queued by the website's database outbox).
  * Events are claimed atomically in the database (`crm_claim_failed_webhooks`: FOR UPDATE SKIP LOCKED + a 10-minute lease), so
  * overlapping runs never process one event twice; processing is idempotent on the provider event id, so duplicate leads cannot be created.
  */
@@ -25,15 +24,14 @@ export async function retryFailedWebhooks() {
     try {
       let leadId: string | null = null;
       if (ev.provider === "META_LEADS") leadId = (await processMetaLead(ev.payload as never)).lead_id;
-      else if (ev.provider === "WEBSITE" || ev.provider === "FORMSPREE") {
+      else if (ev.provider === "WEBSITE" || ev.provider === "FORMSPREE") {            // FORMSPREE: historical events queued before Formspree was discontinued stay recoverable
         const p = websiteLeadSchema.parse({ ...(((ev.payload as any)?.submission ?? ev.payload) as object), submission_id: (ev.payload as any)?.submission_id ?? (ev.payload as any)?.submission?.submission_id });
         leadId = (await ingestLead(websiteToIngest(p as unknown as WebsiteSubmission))).lead_id;
       } else if (ev.provider === "WHATSAPP") leadId = (await processInboundMessage((ev.payload as any).value, (ev.payload as any).message)).lead_id ?? null;
       else { await finishEvent(ev.id, ev.provider as never, { ok: true, ignored: true }); continue; }
       await finishEvent(ev.id, ev.provider as never, { ok: true, leadId }); await markConnected(ev.provider as never); recovered++;
+      await db.rpc("crm_webhook_mark_recovered", { p_id: ev.id });                                                    // timestamps the last successful recovery for the monitoring panel
     } catch (e) { failed++; await finishEvent(ev.id, ev.provider as never, { ok: false, error: (e as Error).message, attempts: ev.attempts }); }
   }
-  // Secondary copies: re-send Formspree mirrors the website reported as definitely failed (never ambiguous ones). A mirror problem never affects lead processing.
-  const mirror = await retryFormspreeMirrors().catch(() => ({ mirror_retried: 0, mirror_delivered: 0, mirror_failed: 0 }));
-  return { retried, recovered, failed, ...mirror };
+  return { retried, recovered, failed };
 }

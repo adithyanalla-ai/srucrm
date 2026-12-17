@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyMigration, createUser, startDb, type TestDb } from "./harness";
 
-/** 0023 — advanced duplicate identification (central ingest core), the review workflow, protected merges, counters and Formspree delivery status. */
+/** 0023 — advanced duplicate identification (central ingest core), the review workflow, protected merges and counters. (Formspree delivery status was retired by 0024.) */
 let db: TestDb;
 let admin: string, cA: string, cB: string;
 
@@ -288,50 +288,11 @@ describe("counters, dashboard and listing", () => {
   });
 });
 
-describe("Formspree mirror delivery status", () => {
-  const rec = (p: Record<string, unknown>) => db.service(async (c) => (await c.query("select public.crm_record_delivery($1::jsonb) r", [JSON.stringify(p)])).rows[0].r as any);
-  it("records failed → retry-scheduled → delivered, never downgrades, and stores only sanitised data", async () => {
-    const sid = "ds-aaaa-0001";
-    expect(await rec({ submission_id: sid, channel: "FORMSPREE", status: "FAILED", error_class: "server_error", http_status: 503, detail: "Formspree <b>down</b> user@example.com" })).toMatchObject({ recorded: true, status: "FAILED" });
-    let r = (await adm("select * from public.lead_delivery_status where submission_id=$1", [sid]))[0];
-    expect(r).toMatchObject({ status: "FAILED", attempts: 1, http_status: 503, error_class: "server_error" }); expect(r.next_retry_at).not.toBeNull();
-    expect(r.detail).not.toMatch(/[<>@]/);
-    expect(await rec({ submission_id: sid, channel: "FORMSPREE", status: "DELIVERED", via: "retry" })).toMatchObject({ recorded: true, status: "DELIVERED" });
-    expect(await rec({ submission_id: sid, channel: "FORMSPREE", status: "FAILED", error_class: "timeout" })).toMatchObject({ recorded: false });
-    r = (await adm("select * from public.lead_delivery_status where submission_id=$1", [sid]))[0];
-    expect(r).toMatchObject({ status: "DELIVERED", via: "retry" }); expect(r.delivered_at).not.toBeNull();
-  });
-  it("ambiguous results are never scheduled for automatic retry; failed ones are, from the stored payload", async () => {
-    await db.admin.query("insert into public.webhook_events (provider, external_event_id, payload, status) values ('WEBSITE','ds-bbbb-0002','{\"submission_id\":\"ds-bbbb-0002\"}','PROCESSED'), ('WEBSITE','ds-cccc-0003','{\"submission_id\":\"ds-cccc-0003\"}','PROCESSED')");
-    await rec({ submission_id: "ds-bbbb-0002", channel: "FORMSPREE", status: "AMBIGUOUS", error_class: "timeout" });
-    await rec({ submission_id: "ds-cccc-0003", channel: "FORMSPREE", status: "FAILED", error_class: "rejected", http_status: 422 });
-    await db.admin.query("update public.lead_delivery_status set next_retry_at = now() - interval '1 minute' where submission_id in ('ds-bbbb-0002','ds-cccc-0003')");
-    const claimed = await db.service(async (c) => (await c.query("select * from public.crm_claim_mirror_retries(10)")).rows);
-    expect(claimed.map((x: any) => x.submission_id)).toEqual(["ds-cccc-0003"]);
-    expect(claimed[0].payload).toMatchObject({ submission_id: "ds-cccc-0003" });
-    expect(await db.service(async (c) => (await c.query("select * from public.crm_claim_mirror_retries(10)")).rows)).toHaveLength(0);   // leased
-  });
-  it("validates input and unknown error classes collapse to 'unknown'", async () => {
-    await expect(rec({ submission_id: "x", channel: "FORMSPREE", status: "FAILED" })).rejects.toThrow(/Invalid/);
-    await expect(rec({ submission_id: "ds-dddd-0004", channel: "NOPE", status: "FAILED" })).rejects.toThrow(/Invalid/);
-    await rec({ submission_id: "ds-dddd-0004", channel: "FORMSPREE", status: "FAILED", error_class: "<script>" });
-    expect((await adm("select error_class from public.lead_delivery_status where submission_id='ds-dddd-0004'"))[0].error_class).toBe("unknown");
-  });
-  it("only administrators see the overview; counsellors and anon cannot touch the table or the writers", async () => {
-    const o = (await asU(admin, "select public.crm_delivery_overview(14) r"))[0].r;
-    expect(o.formspree.failed).toBeGreaterThanOrEqual(1); expect(Array.isArray(o.recent_problems)).toBe(true);
-    await expect(asU(cA, "select public.crm_delivery_overview(14)")).rejects.toThrow(/administrator|permission|not authorised/i);
-    await expect(asU(cA, "select public.crm_record_delivery('{}'::jsonb)")).rejects.toThrow(/permission denied/i);
-    await expect(db.anon(async (c) => (await c.query("select * from public.lead_delivery_status")).rows)).rejects.toThrow(/permission denied/i);
-    await expect(asU(cA, "insert into public.lead_delivery_status (submission_id, channel, status) values ('zz-1','CRM','PENDING')")).rejects.toThrow(/permission denied/i);
-  });
-});
-
 describe("migration 0023 is re-runnable", () => {
   it("applying it again changes no data and keeps review items and statuses", async () => {
-    const before = (await adm("select (select count(*) from public.duplicate_candidates) c, (select count(*) from public.lead_enquiries) e, (select count(*) from public.lead_delivery_status) d"))[0];
+    const before = (await adm("select (select count(*) from public.duplicate_candidates) c, (select count(*) from public.lead_enquiries) e"))[0];
     await applyMigration(db, "0023");
-    const after = (await adm("select (select count(*) from public.duplicate_candidates) c, (select count(*) from public.lead_enquiries) e, (select count(*) from public.lead_delivery_status) d"))[0];
+    const after = (await adm("select (select count(*) from public.duplicate_candidates) c, (select count(*) from public.lead_enquiries) e"))[0];
     expect(after).toEqual(before);
   });
 });
