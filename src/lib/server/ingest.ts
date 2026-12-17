@@ -23,7 +23,8 @@ export function websiteToIngest(w: WebsiteSubmission) {
 }
 
 export async function ingestLead(payload: Record<string, unknown>) {
+  // Website source detail ("SRU Admissions Website") is applied inside crm_ingest_lead itself (migration 0021): the service role has no UPDATE on leads by design.
   const { data, error } = await supabaseAdmin().rpc("crm_ingest_lead", { p: payload });
   if (error) throw new Error(error.message);
-  return data as { lead_id: string; is_new: boolean; duplicate_event?: boolean; matched?: boolean; match_reason?: string };
+  return data as { lead_id: string; is_new: boolean; duplicate_event?: boolean; matched?: boolean; match_reason?: string; enquiry_id?: string };
 }

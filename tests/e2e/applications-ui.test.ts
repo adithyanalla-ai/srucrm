@@ -49,7 +49,7 @@ beforeAll(async () => {
   }).listen(proxyPort, "127.0.0.1");
   const port = await freePort(); base = `http://127.0.0.1:${port}`;
   next = spawn("npx", ["next", "dev", "-p", String(port), "-H", "127.0.0.1"], { cwd: path.resolve(__dirname, "../.."), stdio: "ignore",
-    env: { ...process.env, HOME: process.env.HOME ?? "/tmp", NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${proxyPort}`, NEXT_PUBLIC_SUPABASE_ANON_KEY: jwt({ role: "anon" }), NEXT_TELEMETRY_DISABLED: "1" } });
+    env: { ...process.env, HOME: process.env.HOME ?? "/tmp", NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${proxyPort}`, NEXT_PUBLIC_SUPABASE_ANON_KEY: jwt({ role: "anon" }), SUPABASE_SERVICE_ROLE_KEY: jwt({ role: "service_role" }), WEBSITE_INGEST_TOKEN: "test-website-token", CRON_SECRET: "test-cron-secret-0123456789abcdef0123456789", NEXT_PUBLIC_APP_URL: base, NEXT_TELEMETRY_DISABLED: "1" } });
   for (let i = 0; i < 120; i++) { try { const r = await fetch(base + "/login", { signal: AbortSignal.timeout(20000) }); if (r.status < 500) break; } catch { /* starting */ } await new Promise((r) => setTimeout(r, 1000)); }
   browser = await chromium.launch(); ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, acceptDownloads: true }); page = await ctx.newPage();
 }, 400_000);
@@ -179,4 +179,107 @@ describe.skipIf(!RUN)("applications UI (real browser)", () => {
     expect((await adm("select assigned_to from public.leads where full_name='Counsellor Student'"))[0].assigned_to).toBe(ana);
     await page.goto(base + "/counsellor/applications", { waitUntil: "networkidle" }); await page.screenshot({ path: `${SHOTS}/counsellor-list.png` });
   });
+});
+
+describe.skipIf(!RUN)("website lead ingestion → CRM (real route, real PostgREST, real database)", () => {
+  const TOKEN = { authorization: "Bearer test-website-token", "content-type": "application/json" };
+  const sub = (id: string, o: Record<string, unknown> = {}) => ({ source: "website", submission_id: id, enquiry_type: "admission_enquiry", student_name: "Web Student", mobile_number: "+919000011111", email: "web.student@example.test", state: "Chhattisgarh", city_or_district: "Raipur",
+    qualification: "Passed Class 12 – Science (PCM)", interested_program: "B.Tech", admission_year: "2027", preferred_language: "English", preferred_call_time: "", previous_percentage: "", consent: true, consent_text_version: "2026-12-v2",
+    utm_source: "google", utm_medium: "organic", utm_campaign: "spring-drive", utm_content: "", utm_term: "", page_url: "https://sruraipur.vercel.app/?utm_campaign=spring-drive", referrer: "", submission_timestamp: new Date().toISOString(), ...o });
+  const post = (body: unknown, headers: Record<string, string> = TOKEN) => fetch(base + "/api/leads/website", { method: "POST", headers, body: typeof body === "string" ? body : JSON.stringify(body) });
+  const leads = (name: string) => adm("select id, full_name, mobile, email, stage, acquisition_source, latest_channel, source_detail, campaign_name, assigned_to, consent_given, admission_year, programme, state from public.leads where full_name=$1", [name]);
+
+  it("rejects a wrong or missing token and invalid or empty submissions without writing anything", async () => {
+    expect((await post(sub("web-auth-0001"), { ...TOKEN, authorization: "Bearer wrong" })).status).toBe(401);
+    expect((await post(sub("web-auth-0001"), { "content-type": "application/json" })).status).toBe(401);
+    expect((await post("{nope")).status).toBe(400);
+    expect((await post({ submission_id: "web-empty-0001", student_name: "", mobile_number: "", email: "" })).status).toBe(422);
+    expect(await n("select count(*)::int n from public.leads where full_name='Web Student'")).toBe(0); expect(await n("select count(*)::int n from public.webhook_events where external_event_id like 'web-auth%'")).toBe(0);
+  });
+
+  it("creates ONE Website / New Lead with mapped fields, source detail, enquiry, notification — unassigned when auto-assignment is off", async () => {
+    await adm("update public.app_settings set value = jsonb_set(value,'{enabled}','false') where key='auto_assignment'");
+    const r = await post(sub("web-new-00001")); const j: any = await r.json(); expect(r.status).toBe(200); expect(j.ok).toBe(true); expect(j.duplicate).toBe(false);
+    const L = await leads("Web Student"); expect(L).toHaveLength(1); const l = L[0];
+    expect(l).toMatchObject({ stage: "NEW_LEAD", acquisition_source: "WEBSITE", latest_channel: "WEBSITE", source_detail: "SRU Admissions Website", campaign_name: "spring-drive", assigned_to: null, email: "web.student@example.test", state: "Chhattisgarh", admission_year: 2027 });
+    expect(l.mobile).toMatch(/9000011111$/); expect(l.consent_given).toBe(true);
+    const enq = await adm("select channel, acquisition_source, external_id, utm_source, utm_campaign, page_url, source_detail from public.lead_enquiries where lead_id=$1", [l.id]); expect(enq).toHaveLength(1);
+    expect(enq[0]).toMatchObject({ channel: "WEBSITE", external_id: "web-new-00001", utm_source: "google", utm_campaign: "spring-drive", source_detail: "SRU Admissions Website" });
+    expect(await n(`select count(*)::int n from public.notifications where lead_id='${l.id}' and kind='NEW_LEAD'`)).toBeGreaterThan(0);
+    expect(await n("select count(*)::int n from public.webhook_events where provider='WEBSITE' and external_event_id='web-new-00001' and status='PROCESSED'")).toBe(1);
+  });
+
+  it("the new lead shows as Website / New Lead in the administrator All Leads list; a counsellor does not see an unassigned lead", async () => {
+    await page.setViewportSize({ width: 1366, height: 768 }); await login(admin, "admin.one@sru.test");
+    await page.goto(base + "/admin/leads", { waitUntil: "networkidle", timeout: 120_000 });
+    const row = page.getByRole("row", { name: /Web Student/ }); await vis(row); expect(await row.innerText()).toMatch(/Website/i); expect(await row.innerText()).toMatch(/New Lead/i); await page.screenshot({ path: `${SHOTS}/website-lead-admin.png` });
+    await login(ana, "ana@sru.test"); await page.goto(base + "/counsellor/leads", { waitUntil: "networkidle", timeout: 120_000 }); expect(await page.getByText("Web Student").count()).toBe(0);
+  });
+
+  it("an identical delivery (duplicate webhook) creates no second lead or enquiry; a retry with only the Idempotency-Key header is also a duplicate", async () => {
+    const again: any = await (await post(sub("web-new-00001"))).json(); expect(again.duplicate).toBe(true);
+    const { submission_id: _s, ...rest } = sub("web-new-00001"); const viaHeader: any = await (await post(rest, { ...TOKEN, "idempotency-key": "web-new-00001" })).json(); expect(viaHeader.duplicate).toBe(true);
+    expect(await n("select count(*)::int n from public.leads where full_name='Web Student'")).toBe(1); expect(await n("select count(*)::int n from public.lead_enquiries e join public.leads l on l.id=e.lead_id where l.full_name='Web Student'")).toBe(1);
+  });
+
+  it("a genuinely new enquiry from the same student is a repeat enquiry: one lead, two enquiries, original source/assignment/status preserved", async () => {
+    await adm("update public.leads set stage='CONTACTED', assigned_to=$1 where full_name='Web Student'", [ana]); const asg0 = await n("select count(*)::int n from public.lead_assignments a join public.leads l on l.id=a.lead_id where l.full_name='Web Student'");
+    const j: any = await (await post(sub("web-repeat-0001", { interested_program: "MBA", utm_source: "facebook", utm_medium: "paid-social" }))).json(); expect(j.ok).toBe(true); expect(j.matched).toBe(true);
+    const L = await leads("Web Student"); expect(L).toHaveLength(1); expect(L[0]).toMatchObject({ stage: "CONTACTED", assigned_to: ana, acquisition_source: "WEBSITE" });
+    expect(await n("select count(*)::int n from public.lead_enquiries e join public.leads l on l.id=e.lead_id where l.full_name='Web Student'")).toBe(2);
+    expect(await n("select count(*)::int n from public.lead_assignments a join public.leads l on l.id=a.lead_id where l.full_name='Web Student'")).toBe(asg0);   // never reassigned by a repeat enquiry
+  });
+
+  it("a shared family mobile with a different student name is NOT merged", async () => {
+    const j: any = await (await post(sub("web-family-001", { student_name: "Priya Different", email: "" }))).json(); expect(j.ok).toBe(true);
+    expect(await leads("Priya Different")).toHaveLength(1); expect(await leads("Web Student")).toHaveLength(1);
+    expect((await leads("Priya Different"))[0].id).not.toBe((await leads("Web Student"))[0].id);
+  });
+
+  it("auto-assignment ON distributes to an active, available counsellor regardless of daily capacity", async () => {
+    await adm("update public.user_profiles set daily_capacity=0 where id=$1", [ana]);
+    await adm("update public.app_settings set value = jsonb_set(value,'{enabled}','true') where key='auto_assignment'");
+    const j: any = await (await post(sub("web-auto-0001", { student_name: "Auto Student", mobile_number: "+919000022222", email: "auto@example.test" }))).json(); expect(j.ok).toBe(true);
+    expect((await leads("Auto Student"))[0].assigned_to).toBe(ana);
+    expect(await n("select count(*)::int n from public.lead_assignments a join public.leads l on l.id=a.lead_id where l.full_name='Auto Student'")).toBe(1);
+    await login(ana, "ana@sru.test"); await page.goto(base + "/counsellor/leads", { waitUntil: "networkidle", timeout: 120_000 }); await vis(page.getByText("Auto Student").first());
+    await adm("update public.app_settings set value = jsonb_set(value,'{enabled}','false') where key='auto_assignment'");
+  });
+
+  it("a failed event stays durably stored, the retry job recovers it exactly once, and a second retry run creates nothing new", async () => {
+    const payload = sub("web-retry-0001", { student_name: "Retry Student", mobile_number: "+919000033333", email: "retry@example.test" });
+    await adm("insert into public.webhook_events (provider, external_event_id, event_type, payload, status, attempts, error, next_retry_at, signature_valid) values ('WEBSITE','web-retry-0001','admission_enquiry',$1::jsonb,'FAILED',1,'temporary database outage', now() - interval '1 minute', null)", [JSON.stringify(payload)]);
+    const run = async () => (await fetch(base + "/api/cron/webhook-retries", { method: "POST", headers: { authorization: "Bearer test-cron-secret-0123456789abcdef0123456789" } }));
+    expect((await run()).status).toBe(200); expect(await leads("Retry Student")).toHaveLength(1);
+    expect((await adm("select status from public.webhook_events where external_event_id='web-retry-0001'"))[0].status).toBe("PROCESSED");
+    expect((await run()).status).toBe(200); expect(await leads("Retry Student")).toHaveLength(1);
+    expect(await n("select count(*)::int n from public.lead_enquiries e join public.leads l on l.id=e.lead_id where l.full_name='Retry Student'")).toBe(1);
+  });
+
+  it("test/production separation: website leads are production data (not synthetic) so they appear in production scope only", async () => {
+    expect(await n("select count(*)::int n from public.leads where full_name in ('Web Student','Auto Student','Retry Student') and is_synthetic")).toBe(0);
+  });
+});
+
+describe.skipIf(!RUN)("Manage Imports toolbar is fully responsive", () => {
+  for (const w of [1920, 1366, 1024, 768, 390]) {
+    it(`no clipping or overflow at ${w}px; every filter is visible and readable`, async () => {
+      await page.setViewportSize({ width: w, height: 900 }); await login(admin, "admin.one@sru.test");
+      await page.goto(base + "/admin/dashboard", { waitUntil: "networkidle", timeout: 120_000 });
+      await page.getByRole("button", { name: /Manage Imports/ }).first().click(); const drawer = page.getByRole("dialog", { name: /Manage Imports/ }); await vis(drawer);
+      if (w < 640) await drawer.getByRole("button", { name: /^Filters/ }).click();
+      const bar = drawer.getByRole("search"); await vis(bar.getByLabel("Data scope")); await vis(bar.getByLabel("Uploaded to"));
+      await page.waitForTimeout(800); const d = (await drawer.boundingBox())!;      // after the slide-in animation
+      for (const label of ["Search by file name or batch", "Data scope", "Source", "Campaign", "Uploaded from", "Uploaded to"]) {
+        const b = (await bar.getByLabel(label).boundingBox())!; expect(b.x, label).toBeGreaterThanOrEqual(d.x - 0.5); expect(b.x + b.width, label).toBeLessThanOrEqual(d.x + d.width + 0.5); expect(b.width, label).toBeGreaterThan(120);
+      }
+      const scope = bar.getByLabel("Data scope"); expect(await scope.evaluate((el: HTMLSelectElement) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);      // "Test + production" is not truncated
+      expect(await scope.evaluate((el: HTMLSelectElement) => el.options[el.selectedIndex].text)).toBe("Test + production");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await drawer.evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await bar.getByLabel("Search by file name or batch").fill("zzz-nothing"); await vis(bar.getByRole("button", { name: "Reset filters" })); await bar.getByRole("button", { name: "Reset filters" }).click();
+      expect(await bar.getByLabel("Search by file name or batch").inputValue()).toBe("");
+      await page.screenshot({ path: `${SHOTS}/manage-imports-${w}.png` });
+    });
+  }
 });

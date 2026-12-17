@@ -1,6 +1,7 @@
 import { authed, handler, ApiError } from "@/lib/server/api";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { GRAPH } from "@/lib/server/meta";
+import { appUrl } from "@/lib/server/app-url";
 
 export const dynamic = "force-dynamic";
 const get = async (url: string) => { const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 10_000); try { const r = await fetch(url, { signal: ctl.signal, cache: "no-store" }); return { ok: r.ok, status: r.status, json: await r.json().catch(() => ({})) }; } finally { clearTimeout(t); } };
@@ -9,7 +10,7 @@ const get = async (url: string) => { const ctl = new AbortController(); const t 
  * "Test connection" is REAL: it calls the provider with the configured credential and reports exactly what came back.
  * Missing credentials are reported as Not Configured — a connection is never simulated.
  */
-export const POST = handler(async (_req, { params }) => {
+export const POST = handler(async (req, { params }) => {
   await authed("ADMIN"); const { provider } = await params; const db = supabaseAdmin();
   const set = async (status: string, error: string | null) => { await db.from("integration_settings").update({ status, last_error: error, last_error_at: error ? new Date().toISOString() : null, ...(status === "CONNECTED" ? { last_success_at: new Date().toISOString() } : {}) }).eq("provider", provider); return { status, message: error ?? "Connection verified" }; };
   switch (provider) {
@@ -31,9 +32,15 @@ export const POST = handler(async (_req, { params }) => {
       return r.ok ? set("CONNECTED", null) : set(r.status === 401 || r.status === 403 ? "PERMISSION_REQUIRED" : "CONNECTION_ERROR", `WhatsApp Cloud API: ${r.json?.error?.message ?? r.status}`);
     }
     case "WEBSITE": {
-      if (!process.env.WEBSITE_INGEST_TOKEN) return set("NOT_CONFIGURED", "WEBSITE_INGEST_TOKEN is not set.");
+      if (!process.env.WEBSITE_INGEST_TOKEN) return set("NOT_CONFIGURED", "WEBSITE_INGEST_TOKEN is not set on this CRM.");
+      // Real checks, no simulation: (1) the public URL resolves to THIS ingestion endpoint (catches a stale domain), (2) the database write path works.
+      const url = `${appUrl(req.url)}/api/leads/website`;
+      const r = await get(url);
+      if (!r.ok || r.json?.endpoint !== "website-ingestion") return set("CONNECTION_ERROR", `The configured public URL (${appUrl(req.url) || "NEXT_PUBLIC_APP_URL not set"}) did not answer as the website ingestion endpoint (HTTP ${r.status}). Check NEXT_PUBLIC_APP_URL and the domain assigned to this deployment.`);
+      const probe = await db.from("webhook_events").select("id", { head: true, count: "exact" }).eq("provider", "WEBSITE");
+      if (probe.error) return set("CONNECTION_ERROR", `The database rejected the service-role check: ${probe.error.message}`);
       const { data } = await db.from("webhook_events").select("id").eq("provider", "WEBSITE").eq("status", "PROCESSED").limit(1);
-      return data?.length ? set("CONNECTED", null) : set("NOT_CONFIGURED", "Token is set, but no real website submission has been received yet. Submit the landing-page form once to verify.");
+      return data?.length ? set("CONNECTED", null) : set("NOT_CONFIGURED", "The endpoint is reachable and the token is set, but no real website submission has been received yet. Submit the landing-page form once to verify the whole path.");
     }
     case "FORMSPREE": {
       if (!process.env.FORMSPREE_WEBHOOK_TOKEN) return set("NOT_CONFIGURED", "Optional: set FORMSPREE_WEBHOOK_TOKEN only if you forward Formspree submissions by webhook (paid plan). Direct website ingestion works without it.");

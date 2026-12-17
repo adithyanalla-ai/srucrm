@@ -116,7 +116,7 @@ Security: endpoints require `Authorization: Bearer $CRON_SECRET`; the secret and
 3. SQL Editor: run `supabase/migrations/0007_supabase_cron.sql` (re-runnable; it replaces the old `sru-crm-reminders` job).
 4. SQL Editor: store the secrets (use your real values; do not commit them):
    ```sql
-   select vault.create_secret('https://YOUR-APP.vercel.app', 'crm_app_url');
+   select vault.create_secret('https://eject-sru.vercel.app', 'crm_app_url');
    select vault.create_secret('SAME_VALUE_AS_CRON_SECRET', 'crm_cron_secret');
    -- to rotate: select vault.update_secret(id, 'new', 'crm_cron_secret') from vault.secrets where name = 'crm_cron_secret';
    ```

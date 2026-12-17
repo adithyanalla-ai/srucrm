@@ -92,7 +92,7 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
           {admin && <a href={exportHref} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-app-border bg-white px-3 text-sm font-semibold hover:bg-slate-50"><Download className="h-4 w-4" />Export</a>}
         </div>
         {showFilters && (
-          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-app-border pt-3 md:grid-cols-4 xl:grid-cols-6">
+          <div className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-2.5 border-t border-app-border pt-3">
             <Select aria-label="Status" value={f.stage ?? ""} onChange={(e) => set({ stage: e.target.value || undefined })}><option value="">All statuses</option>{STAGES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</Select>
             <Select aria-label="Source" value={f.source ?? ""} onChange={(e) => set({ source: e.target.value || undefined })}><option value="">All sources</option>{SOURCES.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</Select>
             <Select aria-label="Programme" value={f.programme ?? ""} onChange={(e) => set({ programme: e.target.value || undefined })}><option value="">All programmes</option>{PROGRAMMES.map((p) => <option key={p}>{p}</option>)}</Select>

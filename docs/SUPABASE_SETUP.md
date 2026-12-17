@@ -5,14 +5,14 @@ migrations `0001`–`0006` can only be run **once** on a database (they create t
 that migration was already applied: skip it and continue with the next file. Never run `0001` on a database that already holds students.
 
 ## Part 1 — Vercel environment variables
-Vercel → project **srucrm** → Settings → Environment Variables → add for *Production* (and Preview), then **Redeploy**.
+Vercel → your CRM project → Settings → Environment Variables → add for *Production* (and Preview), then **Redeploy**.
 
 | Variable | Group | Purpose / where to get it | Belongs in | Needed now | Visibility |
 |---|---|---|---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | A+B | Supabase → Project Settings → API → *Project URL* | Vercel | Yes | Public |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | A+B | Same page → *anon public* key | Vercel | Yes | Public (safe by design; RLS protects data) |
 | `SUPABASE_SERVICE_ROLE_KEY` | B | Same page → *service_role* key. Bypasses RLS | Vercel | Yes | **Server only — never share** |
-| `NEXT_PUBLIC_APP_URL` | A | Your live URL, e.g. `https://srucrm.vercel.app` (used in invite links) | Vercel | Yes | Public |
+| `NEXT_PUBLIC_APP_URL` | A | Your live URL, e.g. `https://eject-sru.vercel.app` (used in invite links) | Vercel | Yes | Public |
 | `CRON_SECRET` | C | Make one: any 32+ random characters (e.g. a password-manager generated string, or `openssl rand -hex 32`) | Vercel **and** Supabase Vault (as `crm_cron_secret`) | Yes | **Server only** |
 | `WEBSITE_INGEST_TOKEN` | F (website leads) | Random token; must equal `CRM_LEAD_TOKEN` on your landing page | Vercel | When website form is connected | Server only |
 | `WEBSITE_WEBHOOK_SECRET` | F | Optional HMAC secret; equals `LEAD_WEBHOOK_SECRET` on the landing page | Vercel | Optional | Server only |
@@ -64,7 +64,7 @@ Check: `select count(*) from public.user_profiles;` runs without error (returns 
 ## Part 4 — Vault secrets (SQL Editor)
 Replace the two placeholder values with your real ones, then run. Never paste real values into GitHub or chat.
 ```sql
-select vault.create_secret('https://YOUR-APP.vercel.app', 'crm_app_url');
+select vault.create_secret('https://eject-sru.vercel.app', 'crm_app_url');
 select vault.create_secret('PASTE_THE_SAME_VALUE_AS_VERCEL_CRON_SECRET', 'crm_cron_secret');
 ```
 Check names only (values stay hidden): `select name from vault.secrets where name like 'crm_%';` → 2 rows.
@@ -79,7 +79,7 @@ insert into public.user_profiles (id, full_name, email, role)
 values ('PASTE-UID-HERE', 'Admissions Admin', 'admin@example.edu', 'ADMIN');
 ```
    Roles in this app are exactly `ADMIN` and `COUNSELLOR`. (Alternative with a computer: `npm run create-admin` does both steps.)
-3. Open `https://YOUR-APP.vercel.app/login`, sign in. You land in the **Admin** workspace. Check: `select email, role, is_active from public.user_profiles;` shows `ADMIN`, `true`.
+3. Open `https://eject-sru.vercel.app/login`, sign in. You land in the **Admin** workspace. Check: `select email, role, is_active from public.user_profiles;` shows `ADMIN`, `true`.
 4. Counsellors: in the CRM go to **Counsellors** (admin menu), click **Add counsellor**, choose *Send an invitation email* (recommended) or *Set a temporary password*. The app creates the login and the `COUNSELLOR` profile for you.
 
 ## Part 6 — Verify the scheduled jobs

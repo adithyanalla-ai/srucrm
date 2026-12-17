@@ -1,9 +1,10 @@
 "use client";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Download, FolderOpen, FlaskConical, Info, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, Download, FolderOpen, FlaskConical, Info, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Button, Field, Input, Select, Skeleton } from "@/components/ui/primitives";
 import { Dialog, Sheet } from "@/components/ui/overlay";
+import { FilterField, FilterGrid } from "@/components/ui/filters";
 import { useToast } from "@/components/ui/toast";
 import { api, useInvalidateCrm } from "@/hooks/useLeadActions";
 import { fmtDateTimeY } from "@/lib/utils";
@@ -39,6 +40,9 @@ export function ManageImports({ open, onOpenChange }: { open: boolean; onOpenCha
   const { toast } = useToast(); const qc = useQueryClient(); const inv = useInvalidateCrm();
   const list = useQuery({ queryKey: ["import-overview"], enabled: open, refetchInterval: open ? 15_000 : false, queryFn: () => api<ImportRow[]>("/api/admin/imports", "GET") });
   const [text, setText] = useState(""); const [cls, setCls] = useState(""); const [source, setSource] = useState(""); const [campaign, setCampaign] = useState(""); const [from, setFrom] = useState(""); const [to, setTo] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const nActive = [text, cls, source, campaign, from, to].filter(Boolean).length;
+  const resetFilters = () => { setText(""); setCls(""); setSource(""); setCampaign(""); setFrom(""); setTo(""); };
   const [sel, setSel] = useState<string[]>([]); const [details, setDetails] = useState<string | null>(null); const [busyId, setBusyId] = useState<string | null>(null);
   const [pv, setPv] = useState<{ ids: string[]; data: CleanupPreview | null; error: string | null; loading: boolean } | null>(null); const [confirm, setConfirm] = useState(false); const [phrase, setPhrase] = useState(""); const [running, setRunning] = useState(false);
 
@@ -79,12 +83,19 @@ export function ManageImports({ open, onOpenChange }: { open: boolean; onOpenCha
           <div className="border-b border-app-border p-4 pr-12">
             <h2 className="flex items-center gap-2 text-lg font-bold"><FolderOpen className="h-5 w-5 text-brand-accent" aria-hidden />Manage Imports</h2>
             <p className="mt-1 flex items-start gap-1.5 text-xs text-app-muted"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /><span><b>Mark as test data</b> only <i>reclassifies</i> a batch: its leads are hidden from production dashboards, queues, counts and capacity but nothing is deleted. <b>Delete imported leads</b> <i>permanently removes</i> every eligible record the batch created (assignments, history, follow-ups, call logs and test applications included) — it works on production or test batches, and genuine admissions and real activity are always protected. The <b>import history</b> (file name, counts, who and when) always stays. The <b>uploaded file contents</b> are cleared automatically by the retention job and are not affected here.</span></p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-              <div className="relative lg:col-span-2"><Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-app-muted" aria-hidden /><Input aria-label="Search by file name or batch" className="pl-8" placeholder="Search file name or batch" value={text} onChange={(e) => setText(e.target.value)} /></div>
-              <Select aria-label="Test or production" value={cls} onChange={(e) => setCls(e.target.value)}><option value="">Test + production</option><option value="PRODUCTION">Production only</option><option value="TEST">Test only</option></Select>
-              <Select aria-label="Lead source" value={source} onChange={(e) => setSource(e.target.value)}><option value="">All sources</option>{sources.map((s) => <option key={s}>{s}</option>)}</Select>
-              <Select aria-label="Campaign" value={campaign} onChange={(e) => setCampaign(e.target.value)}><option value="">All campaigns</option>{campaigns.map((s) => <option key={s}>{s}</option>)}</Select>
-              <div className="flex gap-1.5"><Input aria-label="Uploaded from" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /><Input aria-label="Uploaded to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></div>
+            <div role="search" aria-label="Search and filter imports" className="mt-3 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative min-w-[12rem] flex-1"><Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-app-muted" aria-hidden /><Input aria-label="Search by file name or batch" className="pl-8" placeholder="Search file or batch" value={text} onChange={(e) => setText(e.target.value)} /></div>
+                <Button className="sm:hidden" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-controls="import-filters"><SlidersHorizontal className="h-4 w-4" aria-hidden />Filters{nActive ? ` (${nActive})` : ""}</Button>
+                {nActive > 0 && <Button variant="ghost" onClick={resetFilters}><RotateCcw className="h-4 w-4" aria-hidden />Reset filters</Button>}
+              </div>
+              <FilterGrid id="import-filters" className={showFilters ? "" : "max-sm:hidden"}>
+                <FilterField label="Data scope"><Select value={cls} onChange={(e) => setCls(e.target.value)}><option value="">Test + production</option><option value="PRODUCTION">Production only</option><option value="TEST">Test only</option></Select></FilterField>
+                <FilterField label="Source"><Select value={source} onChange={(e) => setSource(e.target.value)}><option value="">All sources</option>{sources.map((s) => <option key={s}>{s}</option>)}</Select></FilterField>
+                <FilterField label="Campaign"><Select value={campaign} onChange={(e) => setCampaign(e.target.value)}><option value="">All campaigns</option>{campaigns.map((s) => <option key={s}>{s}</option>)}</Select></FilterField>
+                <FilterField label="Uploaded from"><Input type="date" className="min-w-0" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></FilterField>
+                <FilterField label="Uploaded to"><Input type="date" className="min-w-0" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></FilterField>
+              </FilterGrid>
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-brand-yellow" checked={shown.length > 0 && shown.every((r) => sel.includes(r.id))} onChange={(e) => setSel(e.target.checked ? Array.from(new Set([...sel, ...shown.map((r) => r.id)])) : sel.filter((id) => !shown.some((r) => r.id === id)))} />Select all shown ({shown.length})</label>
