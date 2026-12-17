@@ -54,9 +54,9 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
   const allOnPage = rows.length > 0 && rows.every((r) => sel.has(r.id));
 
   const columns = useMemo<ColumnDef<Row>[]>(() => [
-    ...(admin ? [{ id: "sel", header: () => <input aria-label="Select all on page" type="checkbox" className="h-4 w-4 accent-[#F58220]" checked={allOnPage} onChange={(e) => setSel(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())} />, cell: ({ row }: any) => <input aria-label={`Select ${row.original.full_name}`} type="checkbox" className="h-4 w-4 accent-[#F58220]" checked={sel.has(row.original.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(row.original.id); else n.delete(row.original.id); return n; })} /> } as ColumnDef<Row>] : []),
+    ...(admin ? [{ id: "sel", header: () => <input aria-label="Select all on page" type="checkbox" className="h-4 w-4 accent-[#FFC914]" checked={allOnPage} onChange={(e) => setSel(e.target.checked ? new Set(rows.map((r) => r.id)) : new Set())} />, cell: ({ row }: any) => <input aria-label={`Select ${row.original.full_name}`} type="checkbox" className="h-4 w-4 accent-[#FFC914]" checked={sel.has(row.original.id)} onClick={(e) => e.stopPropagation()} onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(row.original.id); else n.delete(row.original.id); return n; })} /> } as ColumnDef<Row>] : []),
     { id: "lead_code", header: "Lead ID", cell: ({ row }) => <span className="font-mono text-xs text-app-muted">{row.original.lead_code}</span> },
-    { id: "full_name", header: "Student", cell: ({ row }) => <div className="min-w-[10rem]"><Link href={detail(row.original.id)} className="font-semibold hover:text-brand-orange" onClick={(e) => e.stopPropagation()}>{row.original.full_name}</Link>{row.original.needs_review && <span className="ml-1.5 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-warn">Review</span>}{row.original.is_synthetic && <span className="ml-1.5 rounded bg-orange-100 px-1 py-0.5 text-[10px] font-bold text-brand-orange" title="Test lead: excluded from production figures; cannot be messaged">TEST</span>}<div className="text-xs text-app-muted">{formatPhone(row.original.mobile)}</div></div> },
+    { id: "full_name", header: "Student", cell: ({ row }) => <div className="min-w-[10rem]"><Link href={detail(row.original.id)} className="font-semibold hover:text-brand-accent" onClick={(e) => e.stopPropagation()}>{row.original.full_name}</Link>{row.original.needs_review && <span className="ml-1.5 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-warn">Review</span>}{row.original.is_synthetic && <span className="ml-1.5 rounded bg-brand-cream px-1 py-0.5 text-[10px] font-bold text-brand-accent" title="Test lead: excluded from production figures; cannot be messaged">TEST</span>}<div className="text-xs text-app-muted">{formatPhone(row.original.mobile)}</div></div> },
     { id: "programme", header: "Programme", cell: ({ row }) => row.original.programme ?? <span className="text-app-muted">—</span> },
     { id: "state", header: "Location", cell: ({ row }) => <span className="text-xs">{[row.original.district, row.original.state].filter(Boolean).join(", ") || "—"}</span> },
     { id: "acquisition_source", header: "Source", cell: ({ row }) => <SourceBadge source={row.original.acquisition_source} platform={row.original.acquisition_platform} /> },
@@ -77,7 +77,7 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
       {!fixed?.view && <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Saved views">
         {SYSTEM_VIEWS.filter((v) => admin || !["unassigned"].includes(v.key)).map((v) => {
           const on = v.key === "all" ? !f.view && !f.stage && !f.counsellor && !f.followUp : (v.filters.view && f.view === v.filters.view) || (v.filters.stage && f.stage === v.filters.stage && !f.view) || (v.filters.counsellor && f.counsellor === v.filters.counsellor) || (v.filters.followUp && f.followUp === v.filters.followUp);
-          return <button key={v.key} role="tab" aria-selected={!!on} onClick={() => set({ view: undefined, stage: undefined, counsellor: undefined, followUp: undefined, ...v.filters })} className={cn("rounded-full border px-3 py-1 text-xs font-semibold transition", on ? "border-brand-orange bg-orange-50 text-brand-orange" : "border-app-border bg-white text-app-muted hover:bg-slate-50")}>{v.label}</button>;
+          return <button key={v.key} role="tab" aria-selected={!!on} onClick={() => set({ view: undefined, stage: undefined, counsellor: undefined, followUp: undefined, ...v.filters })} className={cn("rounded-full border px-3 py-1 text-xs font-semibold transition", on ? "border-brand-yellow bg-brand-cream text-brand-accent" : "border-app-border bg-white text-app-muted hover:bg-slate-50")}>{v.label}</button>;
         })}
       </div>}
       <Card className="p-3">
@@ -88,7 +88,7 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
           </form>
           <Button onClick={() => setShowFilters((s) => !s)} aria-expanded={showFilters}><SlidersHorizontal className="h-4 w-4" />Filters{active.length ? ` (${active.length})` : ""}</Button>
           {admin && <Button variant="primary" onClick={() => setManual(true)}><Plus className="h-4 w-4" />Add lead</Button>}
-          {admin && <Link href="/admin/import-export" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand-orange/40 bg-orange-50 px-3 text-sm font-semibold text-brand-orange hover:bg-orange-100"><Upload className="h-4 w-4" />Import leads</Link>}
+          {admin && <Link href="/admin/import-export" className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand-yellow bg-brand-cream px-3 text-sm font-semibold text-brand-accent hover:bg-brand-cream"><Upload className="h-4 w-4" />Import leads</Link>}
           {admin && <a href={exportHref} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-app-border bg-white px-3 text-sm font-semibold hover:bg-slate-50"><Download className="h-4 w-4" />Export</a>}
         </div>
         {showFilters && (
@@ -107,7 +107,7 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
           </div>
         )}
         {admin && sel.size > 0 && (
-          <div className="mt-3 flex items-center justify-between rounded-lg bg-orange-50 px-3 py-2 text-sm"><span className="font-semibold">{sel.size} selected</span><div className="flex gap-2"><Button size="sm" onClick={() => setSel(new Set())}>Clear</Button><Button size="sm" variant="primary" onClick={() => setAssignOpen(true)}><UserPlus className="h-4 w-4" />Assign / distribute</Button><Button size="sm" className="border-danger text-danger hover:bg-red-50" onClick={() => setDelIds([...sel])}><Trash2 className="h-4 w-4" />Delete selected</Button></div></div>
+          <div className="mt-3 flex items-center justify-between rounded-lg bg-brand-cream px-3 py-2 text-sm"><span className="font-semibold">{sel.size} selected</span><div className="flex gap-2"><Button size="sm" onClick={() => setSel(new Set())}>Clear</Button><Button size="sm" variant="primary" onClick={() => setAssignOpen(true)}><UserPlus className="h-4 w-4" />Assign / distribute</Button><Button size="sm" className="border-danger text-danger hover:bg-red-50" onClick={() => setDelIds([...sel])}><Trash2 className="h-4 w-4" />Delete selected</Button></div></div>
         )}
       </Card>
 
@@ -123,7 +123,7 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
                   {table.getHeaderGroups().map((hg) => <tr key={hg.id}>{hg.headers.map((h) => { const sortable = SORTABLE[h.column.id] && h.column.columnDef.enableSorting !== false; const on = f.sort === h.column.id; return <th key={h.id} scope="col" aria-sort={on ? (f.dir === "asc" ? "ascending" : "descending") : undefined} className="whitespace-nowrap px-3 py-2.5 font-semibold">{h.isPlaceholder ? null : sortable ? <button className="inline-flex items-center gap-1 hover:text-brand-charcoal" onClick={() => sortBy(h.column.id)}>{flexRender(h.column.columnDef.header, h.getContext())}{on && (f.dir === "asc" ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />)}</button> : flexRender(h.column.columnDef.header, h.getContext())}</th>; })}</tr>)}
                 </thead>
                 <tbody className="divide-y divide-app-border">
-                  {table.getRowModel().rows.map((r) => <tr key={r.id} className="cursor-pointer hover:bg-orange-50/40" onClick={() => router.push(detail(r.original.id))}>{r.getVisibleCells().map((c) => <td key={c.id} className="px-3 py-2 align-middle">{flexRender(c.column.columnDef.cell, c.getContext())}</td>)}</tr>)}
+                  {table.getRowModel().rows.map((r) => <tr key={r.id} className="cursor-pointer hover:bg-brand-cream/60" onClick={() => router.push(detail(r.original.id))}>{r.getVisibleCells().map((c) => <td key={c.id} className="px-3 py-2 align-middle">{flexRender(c.column.columnDef.cell, c.getContext())}</td>)}</tr>)}
                 </tbody>
               </table>
             </div>

@@ -67,7 +67,7 @@ export function DeleteLeadsDialog({ open, onOpenChange, leadIds, onDone }: { ope
           )}
           {preview.requires_activity_confirmation && (
             <label className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50/60 p-3 text-xs">
-              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#F58220]" checked={actOk} onChange={(e) => setActOk(e.target.checked)} />
+              <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#FFC914]" checked={actOk} onChange={(e) => setActOk(e.target.checked)} />
               <span><b>{preview.activity_leads} production lead{preview.activity_leads === 1 ? " has" : "s have"} genuine activity</b> ({[...new Set(preview.activity_summary.flatMap((a) => a.has))].join(", ")}). I confirm this history may be permanently deleted.</span>
             </label>
           )}

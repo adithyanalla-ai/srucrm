@@ -101,7 +101,7 @@ export function ImportWizard() {
   return (
     <div className="space-y-4">
       <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Import steps">
-        {STEPS.map((s, i) => <li key={s} aria-current={step === i + 1 ? "step" : undefined} className={cn("flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold", step === i + 1 ? "border-transparent bg-brand-gradient text-white" : step > i + 1 ? "border-green-200 bg-green-50 text-success" : "border-app-border bg-white text-app-muted")}>
+        {STEPS.map((s, i) => <li key={s} aria-current={step === i + 1 ? "step" : undefined} className={cn("flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold", step === i + 1 ? "border-transparent bg-brand-yellow text-brand-charcoal" : step > i + 1 ? "border-green-200 bg-green-50 text-success" : "border-app-border bg-white text-app-muted")}>
           <span className="grid h-6 w-6 place-items-center rounded-full bg-white/25 text-xs">{step > i + 1 ? "✓" : i + 1}</span>{s}</li>)}
       </ol>
       {err && <div role="alert" className="flex gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>{err}</span></div>}
@@ -109,8 +109,8 @@ export function ImportWizard() {
       {step === 1 && (
         <Card className="space-y-4 p-4 sm:p-6">
           <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) void pick(f); }}
-            className="grid place-items-center gap-2 rounded-2xl border-2 border-dashed border-brand-orange/40 bg-brand-ivory px-4 py-10 text-center">
-            <Upload className="h-8 w-8 text-brand-orange" aria-hidden />
+            className="grid place-items-center gap-2 rounded-2xl border-2 border-dashed border-brand-yellow bg-brand-ivory px-4 py-10 text-center">
+            <Upload className="h-8 w-8 text-brand-accent" aria-hidden />
             <p className="font-bold">Drag and drop your Excel or CSV file here</p>
             <p className="text-sm text-app-muted">.xlsx or .csv (UTF-8) · up to 4 MB · up to 10,000 students per file</p>
             <input ref={dropRef} type="file" accept=".xlsx,.csv" aria-label="Choose a file to import" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void pick(f); e.target.value = ""; }} />
@@ -127,7 +127,7 @@ export function ImportWizard() {
             <span className="font-semibold">Need a template?</span>
             <a className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-app-border bg-white px-3 font-semibold hover:bg-slate-50" href="/api/import/template?format=xlsx"><FileSpreadsheet className="h-4 w-4" />Excel template</a>
             <a className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-app-border bg-white px-3 font-semibold hover:bg-slate-50" href="/api/import/template?format=csv"><Download className="h-4 w-4" />CSV template</a>
-            <Link href="/admin/import-history" className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-brand-orange hover:underline"><History className="h-4 w-4" />Import history</Link>
+            <Link href="/admin/import-history" className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 font-semibold text-brand-accent hover:underline"><History className="h-4 w-4" />Import history</Link>
           </div>
           <p className="text-xs text-app-muted">Required columns: Student Name and Mobile Number. Everything else is optional. Importing records leads only — it never sends a message, e-mail or call.</p>
         </Card>
@@ -159,19 +159,19 @@ export function ImportWizard() {
               <Field label="Admission year"><Input type="number" min={2024} max={2100} value={year} onChange={(e) => setYear(Number(e.target.value) || 2027)} /></Field>
             </div>
             <fieldset className="space-y-1.5"><legend className="text-sm font-semibold">If a student already exists in the CRM</legend>
-              {([["MATCH", "Match them and record a repeat enquiry (recommended). Their owner, status and history stay unchanged."], ["SKIP", "Skip them and list them in the report."]] as const).map(([v, l]) => <label key={v} className="flex items-start gap-2 text-sm"><input type="radio" name="dup" className="mt-1 accent-[#F58220]" checked={dup === v} onChange={() => setDup(v)} />{l}</label>)}
+              {([["MATCH", "Match them and record a repeat enquiry (recommended). Their owner, status and history stay unchanged."], ["SKIP", "Skip them and list them in the report."]] as const).map(([v, l]) => <label key={v} className="flex items-start gap-2 text-sm"><input type="radio" name="dup" className="mt-1 accent-[#FFC914]" checked={dup === v} onChange={() => setDup(v)} />{l}</label>)}
               <p className="text-xs text-app-muted">A shared mobile or e-mail with a different name (a parent&apos;s phone) is never merged: it is imported as a new lead and sent to Duplicate Review.</p></fieldset>
             <fieldset className="space-y-1.5"><legend className="text-sm font-semibold">Counsellor assignment for NEW leads</legend>
-              {([["NONE", "Keep unassigned"], ["SINGLE", "Assign all new leads to one counsellor"], ["AUTO", "Distribute equally among available counsellors"], ["COLUMN", "Use the Assigned Counsellor column"]] as const).map(([v, l]) => <label key={v} className="flex items-start gap-2 text-sm"><input type="radio" name="am" className="mt-1 accent-[#F58220]" checked={amode === v} onChange={() => setAmode(v)} />{l}</label>)}
+              {([["NONE", "Keep unassigned"], ["SINGLE", "Assign all new leads to one counsellor"], ["AUTO", "Distribute equally among available counsellors"], ["COLUMN", "Use the Assigned Counsellor column"]] as const).map(([v, l]) => <label key={v} className="flex items-start gap-2 text-sm"><input type="radio" name="am" className="mt-1 accent-[#FFC914]" checked={amode === v} onChange={() => setAmode(v)} />{l}</label>)}
               {amode === "SINGLE" && <Select aria-label="Counsellor" value={assignTo} onChange={(e) => setAssignTo(e.target.value)} className="max-w-xs"><option value="">Choose a counsellor…</option>{counsellors.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}</Select>}
               {amode === "AUTO" && <p className="text-xs text-app-muted">All eligible new leads will be distributed equally among active and available counsellors without daily assignment limits.</p>}
               {amode !== "NONE" && <p className="text-xs text-app-muted">Daily targets are used for performance monitoring only. They do not restrict lead assignment. Closed or invalid leads and unavailable counsellors are never assigned.</p>}
               <p className="text-xs text-app-muted">Existing leads are never reassigned by an import.</p></fieldset>
-            <label className={cn("flex items-start gap-2 rounded-lg border p-2.5 text-sm", isTest ? "border-brand-orange bg-orange-50" : "border-app-border")}><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#F58220]" checked={isTest} onChange={(e) => setIsTest(e.target.checked)} />
+            <label className={cn("flex items-start gap-2 rounded-lg border p-2.5 text-sm", isTest ? "border-brand-yellow bg-brand-cream" : "border-app-border")}><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#FFC914]" checked={isTest} onChange={(e) => setIsTest(e.target.checked)} />
               <span><b>This is a TEST import</b> (fictional students). Test leads are marked, left out of production admissions figures and can never be messaged. Genuine students already in the CRM are not touched by a test import.</span></label>
-            <label className="flex items-start gap-2 rounded-lg bg-slate-50 p-2.5 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#F58220]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            <label className="flex items-start gap-2 rounded-lg bg-slate-50 p-2.5 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#FFC914]" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>I am permitted to store these students&apos; details. I understand that importing sends nothing and that the file&apos;s Consent Status column decides who may later be contacted.</span></label>
-            {progress && <div role="status" className="space-y-1"><p className="text-sm font-semibold">{progress.label}</p><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-brand-gradient transition-all" style={{ width: `${progress.pct}%` }} /></div></div>}
+            {progress && <div role="status" className="space-y-1"><p className="text-sm font-semibold">{progress.label}</p><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full bg-brand-yellow transition-all" style={{ width: `${progress.pct}%` }} /></div></div>}
             <div className="flex flex-wrap gap-2"><Button onClick={() => { setStep(1); setInfo(null); setFile(null); }}>Choose another file</Button><Button variant="primary" disabled={!canValidate} loading={busy} onClick={validate}>Validate file</Button></div>
           </Card>
         </div>
@@ -204,7 +204,7 @@ export function ImportWizard() {
         <div className="space-y-4">
           <Card className="space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">{finished ? (batch.failed_count ? "Import finished with some failures" : "Import complete") : running ? "Importing…" : paused ? "Import paused" : "Ready to import"}</h3><span className="text-xs font-semibold text-app-muted">{batch.batch_code}</span></div>
-            <div className="h-3 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pctDone} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand-gradient transition-all" style={{ width: `${finished ? 100 : pctDone}%` }} /></div>
+            <div className="h-3 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pctDone} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand-yellow transition-all" style={{ width: `${finished ? 100 : pctDone}%` }} /></div>
             <p className="text-sm text-app-muted">{batch.processed_rows.toLocaleString("en-IN")} of {valid.toLocaleString("en-IN")} valid rows processed. You can leave this page; resume from Import History at any time.</p>
             {!finished && !running && <Button variant="primary" onClick={() => run(batch.id)}><RefreshCw className="h-4 w-4" />{batch.processed_rows ? "Resume import" : "Start import"}</Button>}
           </Card>
@@ -218,7 +218,7 @@ export function ImportWizard() {
             <a className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-app-border bg-white px-3 text-sm font-semibold hover:bg-slate-50" href={`/api/import/batches/${batch.id}/report?kind=report`}><Download className="h-4 w-4" />Processing report</a>
             {batch.invalid_rows > 0 && <a className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-app-border bg-white px-3 text-sm font-semibold hover:bg-slate-50" href={`/api/import/batches/${batch.id}/report?kind=invalid`}><Download className="h-4 w-4" />Invalid rows</a>}
             {batch.failed_count > 0 && <><a className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-app-border bg-white px-3 text-sm font-semibold hover:bg-slate-50" href={`/api/import/batches/${batch.id}/report?kind=failed`}><Download className="h-4 w-4" />Failed rows</a><Button onClick={() => retry(batch.id)}><RefreshCw className="h-4 w-4" />Retry failed rows only</Button></>}
-            <span className="flex-1" /><Link href="/admin/leads" className="text-sm font-semibold text-brand-orange hover:underline">View All Leads</Link>
+            <span className="flex-1" /><Link href="/admin/leads" className="text-sm font-semibold text-brand-accent hover:underline">View All Leads</Link>
             <Button variant="primary" onClick={() => { setStep(1); setInfo(null); setBatch(null); setFile(null); setConsent(false); setErr(null); }}><CheckCircle2 className="h-4 w-4" />Import another file</Button>
           </Card>}
         </div>

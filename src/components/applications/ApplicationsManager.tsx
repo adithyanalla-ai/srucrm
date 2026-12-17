@@ -23,7 +23,7 @@ function Actions({ a, role }: { a: AppRow; role: "ADMIN" | "COUNSELLOR" }) {
   const href = appHref(role, a.id); const st = effectiveStatus(a); const admin = role === "ADMIN";
   const submitted = !!a.submitted_at || ["SUBMITTED", "FORM_RECEIVED", "DOCUMENTS_PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED"].includes(st);
   const terminal = ["APPROVED", "REJECTED", "WITHDRAWN"].includes(st);
-  const cls = "rounded-md p-1.5 text-app-muted hover:bg-slate-100 hover:text-brand-orange";
+  const cls = "rounded-md p-1.5 text-app-muted hover:bg-slate-100 hover:text-brand-accent";
   const L = ({ to, label, children }: { to: string; label: string; children: React.ReactNode }) => <Link href={to} className={cls} aria-label={label} title={label}>{children}</Link>;
   return (
     <div className="flex items-center gap-0.5">
@@ -110,8 +110,8 @@ export function ApplicationsManager({ role }: { role: "ADMIN" | "COUNSELLOR" }) 
           {["Application no.", "Student", "Mobile", "Programme", "Method", "Counsellor", "Date", "Documents", "Eligibility", "Fee", "Status", "Actions"].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr></thead>
           <tbody className="divide-y divide-app-border">{rows.map((a) => { const st = effectiveStatus(a); return (
             <tr key={a.id} className="hover:bg-slate-50/60">
-              <td className="px-3 py-2 font-mono text-xs font-semibold"><Link className="hover:text-brand-orange" href={appHref(role, a.id)}>{a.reference_number ?? "—"}</Link></td>
-              <td className="px-3"><Link className="font-semibold hover:text-brand-orange" href={`/${admin ? "admin" : "counsellor"}/leads/${a.lead_id}`}>{a.leads?.full_name}</Link>{a.leads?.is_synthetic && <Badge tone="orange" className="ml-1.5">TEST</Badge>}</td>
+              <td className="px-3 py-2 font-mono text-xs font-semibold"><Link className="hover:text-brand-accent" href={appHref(role, a.id)}>{a.reference_number ?? "—"}</Link></td>
+              <td className="px-3"><Link className="font-semibold hover:text-brand-accent" href={`/${admin ? "admin" : "counsellor"}/leads/${a.lead_id}`}>{a.leads?.full_name}</Link>{a.leads?.is_synthetic && <Badge tone="orange" className="ml-1.5">TEST</Badge>}</td>
               <td className="px-3 text-xs">{a.leads?.mobile ? formatPhone(a.leads.mobile) : "—"}</td><td className="px-3 text-xs">{a.programme ?? "—"}</td>
               <td className="px-3"><Badge tone={a.method === "ONLINE" ? "info" : "neutral"}>{a.method === "ONLINE" ? "Online" : a.method === "OFFLINE" ? "Offline" : "Manual"}</Badge></td>
               <td className="px-3 text-xs">{nameOf(dir, a.leads?.assigned_to ?? null)}</td><td className="px-3 text-xs text-app-muted">{fmtDateTime(a.submitted_at ?? a.created_at)}</td>

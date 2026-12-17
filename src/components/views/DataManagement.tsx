@@ -35,13 +35,13 @@ export function DataManagementView() {
   const compat = useQuery({ queryKey: ["db-compat"], queryFn: () => api<{ ok: boolean; required_migration: string; missing: { kind: string; name: string; problem: string; migration?: string; expected_arguments?: string }[] }>("/api/admin/db-compat", "GET"), staleTime: 60_000 });
   return (
     <div className="space-y-4">
-      <PageHeader title="Data Management" description="Administrators only. Remove fictional test leads safely, mark a batch as test data, and audit lead assignment." actions={<Link href="/admin/settings" className="text-sm font-semibold text-brand-orange hover:underline">← Settings</Link>} />
+      <PageHeader title="Data Management" description="Administrators only. Remove fictional test leads safely, mark a batch as test data, and audit lead assignment." actions={<Link href="/admin/settings" className="text-sm font-semibold text-brand-accent hover:underline">← Settings</Link>} />
       <Card className={`space-y-2 p-4 ${compat.data && !compat.data.ok ? "border-danger" : ""}`}>
         <h3 className="font-bold">Database compatibility</h3>
         {compat.isLoading ? <Skeleton className="h-10" /> : compat.error ? <p className="text-sm text-danger" role="alert">The compatibility check could not run.</p> : compat.data?.ok ? <p className="text-sm text-success">All database functions, arguments, columns and permissions required by this version are present.</p> : <div role="alert" className="text-sm"><p className="font-semibold text-danger">A required database update has not been applied. Run <code>supabase/migrations/{Array.from(new Set(compat.data?.missing.map((m) => m.migration ?? compat.data?.required_migration))).sort().join(", ")}</code> in the Supabase SQL Editor, then reload this page.</p><ul className="mt-2 list-disc pl-5 text-app-muted">{compat.data?.missing.map((m, i) => <li key={i}><code>{m.name}</code> — {m.problem}</li>)}</ul></div>}
       </Card>
       <Card className="space-y-4 p-4">
-        <h3 className="flex items-center gap-2 font-bold"><FlaskConical className="h-4 w-4 text-brand-orange" />Test data cleanup</h3>
+        <h3 className="flex items-center gap-2 font-bold"><FlaskConical className="h-4 w-4 text-brand-accent" />Test data cleanup</h3>
         <p className="text-sm text-app-muted">Pick the import batch that contains your fictional students. A lead is only eligible when it came from that batch <b>and</b> its name starts with TEST <b>and</b> it carries a “TEST DATA — DO NOT CONTACT” remark <b>and</b> its e-mail is empty or on example.com/.org/.net. A name alone is never enough. Leads with a verified admission, a genuine enquiry or an inbound WhatsApp message are excluded and listed for manual review.</p>
         <Field label="Import batch"><Select value={batchId} onChange={(e) => load(e.target.value)}><option value="">Choose a batch…</option>
           {(batches.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.batch_code} · {b.file_name} · {b.created_count} new · {fmtDateTimeY(b.created_at)}{b.test_cleaned_at ? " · cleaned up" : b.is_test ? " · test" : ""}</option>)}</Select></Field>
@@ -52,7 +52,7 @@ export function DataManagementView() {
             <div className="grid gap-2 sm:grid-cols-3 text-sm">
               <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-app-muted">Batch</p><p className="font-semibold">{preview.batch.batch_code}</p><p className="text-xs">{preview.batch.campaign_name || preview.batch.source_category}</p></div>
               <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-app-muted">Leads created by this batch</p><p className="text-xl font-extrabold">{preview.leads_in_batch}</p></div>
-              <div className="rounded-lg bg-orange-50 p-3"><p className="text-xs text-app-muted">Matching fictional test leads</p><p className="text-xl font-extrabold text-brand-orange">{preview.eligible_leads}</p></div>
+              <div className="rounded-lg bg-brand-cream p-3"><p className="text-xs text-app-muted">Matching fictional test leads</p><p className="text-xl font-extrabold text-brand-accent">{preview.eligible_leads}</p></div>
             </div>
             <div className="overflow-x-auto rounded-lg border border-app-border"><table className="w-full text-sm"><caption className="p-2 text-left font-semibold">Records that will be deleted</caption><tbody>
               {Object.entries(preview.will_delete).map(([k, v]) => <tr key={k} className="border-t border-app-border"><td className="p-2">{LABELS[k] ?? k}</td><td className="p-2 text-right font-semibold tabular-nums">{v}</td></tr>)}</tbody></table></div>
@@ -82,7 +82,7 @@ export function DataManagementView() {
             <tbody>{a.counsellors.map((c: any) => <tr key={c.id} className="border-t border-app-border"><td className="p-2 font-semibold">{c.full_name}</td><td className="p-2">{c.is_active && c.is_available ? "Yes" : "No"}</td><td className="p-2">{c.daily_capacity}</td><td className="p-2">{c.assigned_today}</td><td className="p-2">{c.daily_capacity > 0 ? `${Math.round((c.assigned_today / c.daily_capacity) * 1000) / 10}%` : "—"}</td><td className="p-2">{c.currently_owns}</td></tr>)}</tbody></table></div>
           {a.days_over_capacity.length > 0 && <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><p className="font-semibold text-warn">Days when a counsellor received more leads than their daily target (informational — targets do not limit assignment)</p>
             <ul className="mt-1 list-disc pl-5">{a.days_over_capacity.map((d: any, i: number) => <li key={i}>{d.day}: {d.counsellor} received {d.assigned} (target {d.daily_capacity}) via {d.methods.join(", ")}</li>)}</ul></div>}
-          <details className="text-sm"><summary className="cursor-pointer font-semibold text-brand-orange">Recent imports: assignment mode</summary>
+          <details className="text-sm"><summary className="cursor-pointer font-semibold text-brand-accent">Recent imports: assignment mode</summary>
             <ul className="mt-1 space-y-0.5 text-xs">{a.imports.map((i: any) => <li key={i.batch_code}>{i.batch_code}: {i.assignment_mode} · {i.new_leads} new · {i.assigned} assigned{i.is_test ? " · test" : ""}{i.test_cleaned_at ? " · cleaned up" : ""}</li>)}</ul></details>
         </>}
       </Card>

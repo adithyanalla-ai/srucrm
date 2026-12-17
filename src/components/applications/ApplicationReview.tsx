@@ -19,7 +19,7 @@ export function ApplicationReview({ data, problems = {}, onEdit }: { data: AppDa
         const defs = FIELDS.filter((f) => f.step === st.n && (!f.when || f.when(data)));
         return (
           <section key={st.n} className="rounded-xl border border-app-border bg-white">
-            <header className="flex items-center justify-between border-b border-app-border px-4 py-2"><h3 className="text-sm font-bold">{st.n}. {st.title} <span className="ml-1 text-[11px] font-normal text-app-muted">{st.sub}</span></h3>{onEdit && <button type="button" className="text-xs font-semibold text-brand-orange" onClick={() => onEdit(st.n)}>Edit</button>}</header>
+            <header className="flex items-center justify-between border-b border-app-border px-4 py-2"><h3 className="text-sm font-bold">{st.n}. {st.title} <span className="ml-1 text-[11px] font-normal text-app-muted">{st.sub}</span></h3>{onEdit && <button type="button" className="text-xs font-semibold text-brand-accent" onClick={() => onEdit(st.n)}>Edit</button>}</header>
             <dl className="grid gap-x-6 gap-y-2 px-4 py-3 text-sm sm:grid-cols-2">
               {defs.map((f) => { const val = displayValue(f, data); const bad = problems[f.name];
                 return <div key={f.name} className={f.kind === "multi" || f.kind === "checkbox" || f.name === "address_line" ? "sm:col-span-2" : ""}><dt className="text-[11px] font-semibold uppercase tracking-wide text-app-muted">{f.kind === "checkbox" ? "Confirmation" : f.label}</dt>

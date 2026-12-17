@@ -1,4 +1,5 @@
 "use client";
+import { PRODUCT, UNIVERSITY } from "@/lib/brand";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -42,11 +43,11 @@ function NavList({ groups, collapsed, onNavigate }: { groups: NavGroup[]; collap
               return (
                 <li key={it.href}>
                   <Link href={it.href} onClick={onNavigate} title={collapsed ? it.label : undefined} aria-current={active ? "page" : undefined}
-                    className={cn("group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-semibold transition", active ? "bg-brand-gradient text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-brand-charcoal", collapsed && "justify-center px-0")}>
+                    className={cn("group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-semibold transition", active ? "bg-brand-yellow text-brand-charcoal shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-brand-charcoal", collapsed && "justify-center px-0")}>
                     <it.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
                     {!collapsed && <span className="flex-1 truncate">{it.label}</span>}
                     {n > 0 && (!collapsed ? (
-                      <span className={cn("min-w-[20px] rounded-full px-1.5 py-0.5 text-center text-[10px] font-bold", active ? "bg-white/25 text-white" : it.countTone === "red" ? "bg-danger text-white" : "bg-brand-orange/15 text-[#B45309]")}>{n > 999 ? "999+" : n}</span>
+                      <span className={cn("min-w-[20px] rounded-full px-1.5 py-0.5 text-center text-[10px] font-bold", active ? "bg-brand-charcoal/15 text-brand-charcoal" : it.countTone === "red" ? "bg-danger text-white" : "bg-brand-yellow text-[#B45309]")}>{n > 999 ? "999+" : n}</span>
                     ) : <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-danger" aria-label={`${n} pending`} />)}
                   </Link>
                 </li>
@@ -112,18 +113,18 @@ function NotificationBell({ base }: { base: string }) {
       </button>
       {open && (
         <div className="absolute right-0 top-11 z-30 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-app-border bg-white shadow-xl">
-          <div className="flex items-center justify-between border-b border-app-border px-3 py-2"><p className="text-sm font-bold">Notifications</p>{unread > 0 && <button onClick={markAll} className="text-xs font-semibold text-brand-red hover:underline">Mark all read</button>}</div>
+          <div className="flex items-center justify-between border-b border-app-border px-3 py-2"><p className="text-sm font-bold">Notifications</p>{unread > 0 && <button onClick={markAll} className="text-xs font-semibold text-brand-charcoal hover:underline">Mark all read</button>}</div>
           <ul className="max-h-96 divide-y divide-app-border overflow-y-auto">
             {!data ? <li className="space-y-2 p-3"><Skeleton className="h-10" /><Skeleton className="h-10" /></li>
               : data.length === 0 ? <li className="px-3 py-8 text-center text-xs text-app-muted">You’re all caught up.</li>
               : data.map((n) => (
                 <li key={n.id}><button onClick={async () => { setOpen(false); if (!n.is_read) { await supabaseBrowser().rpc("crm_mark_notifications_read", { p_ids: [n.id] }); qc.invalidateQueries({ queryKey: ["nav-counts"] }); qc.invalidateQueries({ queryKey: ["notifications"] }); } if (n.link) router.push(n.link); }}
-                  className={cn("flex w-full gap-2 px-3 py-2.5 text-left hover:bg-slate-50", !n.is_read && "bg-orange-50/50")}>
-                  <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", n.is_read ? "bg-transparent" : "bg-brand-orange")} />
+                  className={cn("flex w-full gap-2 px-3 py-2.5 text-left hover:bg-slate-50", !n.is_read && "bg-brand-cream/60")}>
+                  <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", n.is_read ? "bg-transparent" : "bg-brand-yellow")} />
                   <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold leading-tight">{n.title}</span>{n.body && <span className="block truncate text-xs text-app-muted">{n.body}</span>}<span className="text-[11px] text-slate-400">{relativeTime(n.created_at)}</span></span>
                 </button></li>))}
           </ul>
-          <Link href={`${base}/notifications`} onClick={() => setOpen(false)} className="block border-t border-app-border px-3 py-2 text-center text-xs font-semibold text-brand-red hover:bg-slate-50">View all notifications</Link>
+          <Link href={`${base}/notifications`} onClick={() => setOpen(false)} className="block border-t border-app-border px-3 py-2 text-center text-xs font-semibold text-brand-charcoal hover:bg-slate-50">View all notifications</Link>
         </div>
       )}
     </div>
@@ -133,7 +134,7 @@ function NotificationBell({ base }: { base: string }) {
 function ScopeSwitcher() {
   const { scope, setScope } = useScope();
   return (
-    <label className={cn("hidden items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold md:inline-flex", scope === "PRODUCTION" ? "border-app-border bg-white text-slate-600" : "border-brand-orange bg-orange-50 text-[#B45309]")}>
+    <label className={cn("hidden items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold md:inline-flex", scope === "PRODUCTION" ? "border-app-border bg-white text-slate-600" : "border-brand-yellow bg-brand-cream text-[#B45309]")}>
       <FlaskConical className="h-3.5 w-3.5" aria-hidden /><span className="sr-only">Lead data</span>
       <select aria-label="Lead data scope" value={scope} onChange={(e) => setScope(e.target.value as Scope)} className="bg-transparent text-[11px] font-semibold outline-none">
         {SCOPES.map((s) => <option key={s} value={s}>{SCOPE_LABEL[s]}</option>)}
@@ -145,9 +146,9 @@ function TestingBanner() {
   const { scope, setScope } = useScope();
   if (scope === "PRODUCTION") return null;
   return (
-    <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-orange/40 bg-orange-50 px-4 py-1.5 text-xs font-semibold text-[#B45309]">
+    <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-yellow bg-brand-cream px-4 py-1.5 text-xs font-semibold text-[#B45309]">
       <span><FlaskConical className="mr-1 inline h-3.5 w-3.5" aria-hidden />Testing mode — {scope === "TEST" ? "showing test leads only" : "showing production AND test leads"}. Production work queues are not affected.</span>
-      <button onClick={() => setScope("PRODUCTION")} className="rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-brand-red shadow-sm hover:bg-slate-50">Back to production</button>
+      <button onClick={() => setScope("PRODUCTION")} className="rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-brand-charcoal shadow-sm hover:bg-slate-50">Back to production</button>
     </div>
   );
 }
@@ -164,10 +165,18 @@ function Shell({ profile, children }: { profile: Profile; children: React.ReactN
   const { data: counts } = useNavCounts();
 
   const Brand = ({ small }: { small?: boolean }) => (
-    <Link href={`${base}/dashboard`} className="flex items-center gap-2.5 px-3 py-4">
-      <Image src="/brand/sru-logo.webp" alt="SRU" width={36} height={36} className="h-9 w-9 rounded-full" priority />
-      {!small && <div className="leading-tight"><p className="text-[13px] font-extrabold text-brand-charcoal">SRU Admissions CRM</p><p className="text-[10px] font-semibold text-brand-red">Admissions 2027</p></div>}
-    </Link>
+    <div className="px-3 pb-2 pt-4">
+      <Link href={`${base}/dashboard`} aria-label={`${PRODUCT.name} ${PRODUCT.attribution}`} className="flex items-center gap-2.5">
+        <Image src={PRODUCT.logo.src} alt={PRODUCT.logo.alt} width={PRODUCT.logo.width} height={PRODUCT.logo.height} className={small ? "h-auto w-[44px]" : "h-auto w-[72px] shrink-0"} priority />
+        {!small && <div className="leading-tight"><p className="text-[14px] font-extrabold text-brand-charcoal">{PRODUCT.name}</p><p className="text-[10px] font-medium text-app-muted">{PRODUCT.attribution}</p></div>}
+      </Link>
+      {!small && (
+        <div className="mt-3 flex items-center gap-2 rounded-lg border border-app-border bg-app-bg px-2 py-1.5">
+          <Image src={UNIVERSITY.logo.src} alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded-full" />
+          <div className="font-uni leading-tight"><p className="text-[10px] font-bold text-brand-charcoal">{UNIVERSITY.name}</p><p className="text-[9px] font-medium text-app-muted">{UNIVERSITY.session}</p></div>
+        </div>
+      )}
+    </div>
   );
   return (
     <div className="flex min-h-screen">
@@ -198,7 +207,7 @@ function Shell({ profile, children }: { profile: Profile; children: React.ReactN
             <ScopeSwitcher />
             <NotificationBell base={base} />
             <div className="flex items-center gap-2 border-l border-app-border pl-2 sm:pl-3">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-gradient text-xs font-bold text-white" aria-hidden>{initials(profile.full_name)}</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-yellow text-xs font-bold text-brand-charcoal" aria-hidden>{initials(profile.full_name)}</span>
               <div className="hidden leading-tight md:block"><p className="text-[13px] font-bold">{profile.full_name}</p><Badge tone={admin ? "orange" : "info"}>{admin ? "Administrator" : "Counsellor"}</Badge></div>
               <button onClick={signOut} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-danger" aria-label="Sign out"><LogOut className="h-4 w-4" /></button>
             </div>
@@ -210,7 +219,7 @@ function Shell({ profile, children }: { profile: Profile; children: React.ReactN
           <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-app-border bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
             {COUNSELLOR_MOBILE_NAV.map((it) => {
               const active = path === it.href || path.startsWith(it.href + "/"); const n = it.count ? counts?.[it.count] ?? 0 : 0;
-              return <Link key={it.href} href={it.href} aria-current={active ? "page" : undefined} className={cn("relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold", active ? "text-brand-red" : "text-slate-500")}>
+              return <Link key={it.href} href={it.href} aria-current={active ? "page" : undefined} className={cn("relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[10px] font-semibold", active ? "text-brand-charcoal" : "text-slate-500")}>
                 <it.icon className="h-5 w-5" />{it.label}{n > 0 && <span className="absolute right-[calc(50%-18px)] top-1.5 min-w-4 rounded-full bg-danger px-1 text-center text-[9px] font-bold text-white">{n > 99 ? "99+" : n}</span>}
               </Link>;
             })}

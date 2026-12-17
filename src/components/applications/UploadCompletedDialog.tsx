@@ -60,9 +60,9 @@ export function UploadCompletedDialog({ open, onOpenChange, role }: { open: bool
         </div>
       ) : (
         <div className="space-y-4">
-          <button type="button" className="flex items-center gap-1 text-xs font-semibold text-brand-orange" onClick={() => { setMode("choose"); setLead(null); setDup(null); }} disabled={busy}><ArrowLeft className="h-3 w-3" />Change student</button>
+          <button type="button" className="flex items-center gap-1 text-xs font-semibold text-brand-accent" onClick={() => { setMode("choose"); setLead(null); setDup(null); }} disabled={busy}><ArrowLeft className="h-3 w-3" />Change student</button>
           {mode === "existing" && (lead
-            ? <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span><b>{lead.full_name}</b> <span className="ml-1 font-mono text-xs text-app-muted">{lead.lead_code}</span></span><button className="text-xs font-semibold text-brand-orange" onClick={() => setLead(null)}>Change</button></div>
+            ? <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm"><span><b>{lead.full_name}</b> <span className="ml-1 font-mono text-xs text-app-muted">{lead.lead_code}</span></span><button className="text-xs font-semibold text-brand-accent" onClick={() => setLead(null)}>Change</button></div>
             : <LeadPicker role={role} onPick={setLead} />)}
           {mode === "new" && (
             <div className="grid gap-3 sm:grid-cols-2">

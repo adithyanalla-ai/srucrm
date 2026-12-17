@@ -23,7 +23,7 @@ export default function ForgotPassword() {
           <Field label="Email" error={errors.email?.message}><Input type="email" autoComplete="email" autoFocus {...register("email")} /></Field>
           <Button type="submit" variant="primary" size="lg" className="w-full" loading={isSubmitting}>Send reset link</Button>
         </form>)}
-      <p className="mt-4 text-center text-xs"><Link href="/login" className="font-semibold text-brand-red hover:underline">Back to sign in</Link></p>
+      <p className="mt-4 text-center text-xs"><Link href="/login" className="font-semibold text-brand-charcoal hover:underline">Back to sign in</Link></p>
     </AuthCard>
   );
 }

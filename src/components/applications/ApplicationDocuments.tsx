@@ -45,18 +45,18 @@ function Row({ appId, kind, label, hint, docs, canUpload, admin }: { appId: stri
         {canUpload && <><input ref={input} type="file" className="sr-only" accept="application/pdf,image/jpeg,image/png" onChange={(e) => pick(e.target.files?.[0])} aria-label={`Choose file for ${label}`} />
           <Button size="sm" disabled={pct !== null} onClick={() => input.current?.click()}>{pct !== null ? <Loader2 className="h-4 w-4 animate-spin" /> : current.length ? <RefreshCw className="h-4 w-4" /> : <Upload className="h-4 w-4" />}{pct !== null ? `${pct}%` : current.length ? "Replace" : "Upload"}</Button></>}
       </div>
-      {pct !== null && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand-gradient transition-all" style={{ width: `${pct}%` }} /></div>}
+      {pct !== null && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-brand-yellow transition-all" style={{ width: `${pct}%` }} /></div>}
       {current.map((d) => (
         <div key={d.id} className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-50 px-2.5 py-1.5 text-xs">
           <span className="flex min-w-0 items-center gap-1.5"><FileText className="h-3.5 w-3.5 shrink-0 text-app-muted" /><span className="truncate">{d.file_name}</span><span className="text-app-muted">· v{d.version} · {kb(d.size_bytes)} · {fmtDateTime(d.uploaded_at)}</span></span>
           <span className="flex items-center gap-1.5"><Badge tone={TONE[d.status]}>{d.status === "PENDING" ? "Pending verification" : d.status === "VERIFIED" ? "Verified" : "Rejected"}</Badge>
-            <a className="rounded p-1 text-app-muted hover:bg-white hover:text-brand-orange" href={`/api/applications/${appId}/documents/${d.id}`} aria-label={`Download ${label}`} title="Download (secure, short-lived link)"><Download className="h-4 w-4" /></a>
+            <a className="rounded p-1 text-app-muted hover:bg-white hover:text-brand-accent" href={`/api/applications/${appId}/documents/${d.id}`} aria-label={`Download ${label}`} title="Download (secure, short-lived link)"><Download className="h-4 w-4" /></a>
             {admin && <><button className="rounded p-1 text-ok hover:bg-white" title="Verify" aria-label={`Verify ${label}`} onClick={() => review(d, "VERIFIED")}><CheckCircle2 className="h-4 w-4" /></button><button className="rounded p-1 text-danger hover:bg-white" title="Reject" aria-label={`Reject ${label}`} onClick={() => review(d, "REJECTED")}><XCircle className="h-4 w-4" /></button></>}</span>
           {d.status_note && <p className="w-full text-[11px] text-danger">Note: {d.status_note}</p>}
         </div>
       ))}
-      {old.length > 0 && <><button className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-app-muted hover:text-brand-orange" onClick={() => setOpen(!open)}><History className="h-3 w-3" />{old.length} earlier version{old.length === 1 ? "" : "s"}</button>
-        {open && <ul className="mt-1 space-y-1">{old.map((d) => <li key={d.id} className="flex items-center justify-between rounded bg-slate-50/60 px-2 py-1 text-[11px] text-app-muted"><span>v{d.version} · {d.file_name} · replaced {d.superseded_at ? fmtDateTime(d.superseded_at) : ""}</span><a className="hover:text-brand-orange" href={`/api/applications/${appId}/documents/${d.id}`}><Download className="h-3.5 w-3.5" /></a></li>)}</ul>}</>}
+      {old.length > 0 && <><button className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-app-muted hover:text-brand-accent" onClick={() => setOpen(!open)}><History className="h-3 w-3" />{old.length} earlier version{old.length === 1 ? "" : "s"}</button>
+        {open && <ul className="mt-1 space-y-1">{old.map((d) => <li key={d.id} className="flex items-center justify-between rounded bg-slate-50/60 px-2 py-1 text-[11px] text-app-muted"><span>v{d.version} · {d.file_name} · replaced {d.superseded_at ? fmtDateTime(d.superseded_at) : ""}</span><a className="hover:text-brand-accent" href={`/api/applications/${appId}/documents/${d.id}`}><Download className="h-3.5 w-3.5" /></a></li>)}</ul>}</>}
     </li>
   );
 }

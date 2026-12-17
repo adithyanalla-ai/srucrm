@@ -36,7 +36,7 @@ export function ManualLeadDialog({ open, onOpenChange, admin }: { open: boolean;
         <Field label="Language"><Select {...register("preferred_language")}><option value="">Select…</option>{LANGUAGES.map((p) => <option key={p}>{p}</option>)}</Select></Field>
         <Field label="Where did this lead come from?"><Input {...register("source_note")} placeholder="Walk-in, school visit, referral…" /></Field>
         {admin && <Field label="Assign to"><Select {...register("assign_to")}><option value="">Leave unassigned</option>{(dir ?? []).filter((d) => d.role === "COUNSELLOR" && d.is_active).map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}</Select></Field>}
-        <label className="col-span-full flex items-start gap-2 rounded-lg bg-slate-50 p-2.5 text-xs"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#F58220]" {...register("consent")} /><span>The student (or parent) has agreed to be contacted about SRU admissions.{errors.consent && <span className="block text-danger">{errors.consent.message ?? "Consent is required"}</span>}</span></label>
+        <label className="col-span-full flex items-start gap-2 rounded-lg bg-slate-50 p-2.5 text-xs"><input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#FFC914]" {...register("consent")} /><span>The student (or parent) has agreed to be contacted about SRU admissions.{errors.consent && <span className="block text-danger">{errors.consent.message ?? "Consent is required"}</span>}</span></label>
         <div className="col-span-full flex justify-end gap-2"><Button type="button" onClick={() => onOpenChange(false)}>Cancel</Button><Button type="submit" variant="primary" loading={m.isPending}>Create lead</Button></div>
       </form>
     </Dialog>

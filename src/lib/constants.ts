@@ -1,3 +1,4 @@
+import { PRODUCT } from "@/lib/brand";
 export type Stage =
   | "NEW_LEAD" | "CONTACTED" | "INTERESTED" | "QUALIFIED" | "COUNSELLING_SCHEDULED" | "COUNSELLING_COMPLETED"
   | "APPLICATION_STARTED" | "APPLICATION_SUBMITTED" | "ADMISSION_PROCESSING" | "ADMISSION_CONFIRMED"
@@ -19,7 +20,7 @@ export const TONES = {
   warn: "bg-amber-50 text-warn ring-amber-200",
   ok: "bg-green-50 text-ok ring-green-200",
   danger: "bg-red-50 text-danger ring-red-200",
-  orange: "bg-orange-50 text-[#B45309] ring-orange-200",
+  orange: "bg-brand-cream text-[#B45309] ring-orange-200",
   gold: "bg-yellow-50 text-[#92400E] ring-yellow-200",
   purple: "bg-violet-50 text-violet-700 ring-violet-200",
 } as const;
@@ -60,7 +61,7 @@ export const OUTCOME_MAP = Object.fromEntries(OUTCOMES.map((o) => [o.value, o]))
 
 export const SOURCES: { value: Source; label: string; cls: string }[] = [
   { value: "META", label: "Meta", cls: "bg-blue-50 text-blue-700 ring-blue-200" },
-  { value: "WEBSITE", label: "Website", cls: "bg-orange-50 text-[#B45309] ring-orange-200" },
+  { value: "WEBSITE", label: "Website", cls: "bg-brand-cream text-[#B45309] ring-orange-200" },
   { value: "WHATSAPP", label: "WhatsApp", cls: "bg-green-50 text-green-700 ring-green-200" },
   { value: "MANUAL", label: "Manual", cls: "bg-slate-100 text-slate-700 ring-slate-200" },
   { value: "IMPORT", label: "Import", cls: "bg-slate-100 text-slate-700 ring-slate-200" },
@@ -116,4 +117,4 @@ export const INDIAN_STATES = [
 
 export const TIMEZONE = "Asia/Kolkata";
 export const CAMPAIGN_START = process.env.NEXT_PUBLIC_CAMPAIGN_START || "2026-01-01";
-export const BRAND = { orange: "#F58220", red: "#C92026", gold: "#FFB52E", charcoal: "#171D2B" };
+export const BRAND = { yellow: PRODUCT.colors.yellow, charcoal: PRODUCT.colors.charcoal, cream: PRODUCT.colors.cream, ivory: PRODUCT.colors.ivory };

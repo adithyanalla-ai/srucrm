@@ -34,8 +34,8 @@ export function AssignDialog({ open, onOpenChange, leadIds, onDone, reassign }: 
               const off = !t.is_available; const on = picked.includes(t.id);
               return (
                 <li key={t.id}>
-                  <label className={cn("flex cursor-pointer items-center gap-3 rounded-lg border p-2.5 transition", on ? "border-brand-orange bg-orange-50" : "border-app-border hover:bg-slate-50", off && "cursor-not-allowed opacity-50")}>
-                    <input type="checkbox" className="h-4 w-4 accent-[#F58220]" checked={on} disabled={off} onChange={() => toggle(t.id)} />
+                  <label className={cn("flex cursor-pointer items-center gap-3 rounded-lg border p-2.5 transition", on ? "border-brand-yellow bg-brand-cream" : "border-app-border hover:bg-slate-50", off && "cursor-not-allowed opacity-50")}>
+                    <input type="checkbox" className="h-4 w-4 accent-[#FFC914]" checked={on} disabled={off} onChange={() => toggle(t.id)} />
                     <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t.full_name}{off && <span className="ml-2 text-[11px] font-medium text-warn">Unavailable</span>}</span>
                       <span className="block text-xs text-app-muted">{t.total_assigned} assigned · {t.uncontacted} uncontacted · {t.overdue} overdue</span></span>
                     <span className="text-right text-[11px] font-semibold text-app-muted" title="Assigned today / daily lead target (informational)">{t.assigned_today}/{t.daily_capacity}<br /><span className="font-normal">today{(t.assigned_today_test ?? 0) > 0 && t.assigned_today_production !== undefined && t.assigned_today === t.assigned_today_production ? ` · +${t.assigned_today_test} test` : ""}</span></span>
@@ -79,7 +79,7 @@ export function VerifyAdmissionDialog({ open, onOpenChange, leadId, name, onDone
       <div className="space-y-3">
         {err && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-danger">{err}</div>}
         <Field label="Verification note"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} placeholder="Documents, eligibility and fee checked…" /></Field>
-        {err && /verified/i.test(err) && <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5 accent-[#F58220]" checked={override} onChange={(e) => setOverride(e.target.checked)} />Override: confirm even though documents, eligibility or fee are not all marked Verified (recorded in the audit log).</label>}
+        {err && /verified/i.test(err) && <label className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5 accent-[#FFC914]" checked={override} onChange={(e) => setOverride(e.target.checked)} />Override: confirm even though documents, eligibility or fee are not all marked Verified (recorded in the audit log).</label>}
         <div className="flex justify-end gap-2"><Button onClick={() => onOpenChange(false)}>Cancel</Button><Button variant="primary" loading={m.isPending} onClick={() => m.mutate()}>Verify admission</Button></div>
       </div>
     </Dialog>

@@ -29,7 +29,7 @@ export function ManageImportsButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="outline" className="border-brand-orange text-brand-orange hover:bg-orange-50" onClick={() => setOpen(true)} aria-haspopup="dialog"><FolderOpen className="h-4 w-4" aria-hidden />Manage Imports</Button>
+      <Button variant="outline" className="border-brand-yellow text-brand-accent hover:bg-brand-cream" onClick={() => setOpen(true)} aria-haspopup="dialog"><FolderOpen className="h-4 w-4" aria-hidden />Manage Imports</Button>
       {open && <ManageImports open={open} onOpenChange={setOpen} />}
     </>
   );
@@ -77,7 +77,7 @@ export function ManageImports({ open, onOpenChange }: { open: boolean; onOpenCha
       <Sheet open={open} onOpenChange={onOpenChange} title="Manage Imports" width="max-w-5xl">
         <div className="flex h-full flex-col">
           <div className="border-b border-app-border p-4 pr-12">
-            <h2 className="flex items-center gap-2 text-lg font-bold"><FolderOpen className="h-5 w-5 text-brand-orange" aria-hidden />Manage Imports</h2>
+            <h2 className="flex items-center gap-2 text-lg font-bold"><FolderOpen className="h-5 w-5 text-brand-accent" aria-hidden />Manage Imports</h2>
             <p className="mt-1 flex items-start gap-1.5 text-xs text-app-muted"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /><span><b>Mark as test data</b> only <i>reclassifies</i> a batch: its leads are hidden from production dashboards, queues, counts and capacity but nothing is deleted. <b>Delete imported leads</b> <i>permanently removes</i> every eligible record the batch created (assignments, history, follow-ups, call logs and test applications included) — it works on production or test batches, and genuine admissions and real activity are always protected. The <b>import history</b> (file name, counts, who and when) always stays. The <b>uploaded file contents</b> are cleared automatically by the retention job and are not affected here.</span></p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
               <div className="relative lg:col-span-2"><Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-app-muted" aria-hidden /><Input aria-label="Search by file name or batch" className="pl-8" placeholder="Search file name or batch" value={text} onChange={(e) => setText(e.target.value)} /></div>
@@ -87,7 +87,7 @@ export function ManageImports({ open, onOpenChange }: { open: boolean; onOpenCha
               <div className="flex gap-1.5"><Input aria-label="Uploaded from" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /><Input aria-label="Uploaded to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></div>
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-brand-orange" checked={shown.length > 0 && shown.every((r) => sel.includes(r.id))} onChange={(e) => setSel(e.target.checked ? Array.from(new Set([...sel, ...shown.map((r) => r.id)])) : sel.filter((id) => !shown.some((r) => r.id === id)))} />Select all shown ({shown.length})</label>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-brand-yellow" checked={shown.length > 0 && shown.every((r) => sel.includes(r.id))} onChange={(e) => setSel(e.target.checked ? Array.from(new Set([...sel, ...shown.map((r) => r.id)])) : sel.filter((id) => !shown.some((r) => r.id === id)))} />Select all shown ({shown.length})</label>
               <Button variant="danger" disabled={!sel.length} onClick={() => loadPreview(sel)}><Trash2 className="h-4 w-4" aria-hidden />Delete imported leads{sel.length ? ` (${sel.length} selected)` : ""}</Button>
             </div>
           </div>
@@ -95,10 +95,10 @@ export function ManageImports({ open, onOpenChange }: { open: boolean; onOpenCha
             {list.isLoading ? <Skeleton className="h-40" /> : list.error ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-danger">{(list.error as Error).message}</p> : !shown.length ? <p className="py-10 text-center text-sm text-app-muted">{rows.length ? "No imports match these filters." : "No imports yet."}</p> : shown.map((r) => (
               <article key={r.id} className="rounded-xl border border-app-border bg-white p-3.5 shadow-card" aria-label={r.file_name}>
                 <div className="flex flex-wrap items-start gap-3">
-                  <input type="checkbox" className="mt-1 h-4 w-4 accent-brand-orange" aria-label={`Select ${r.file_name}`} checked={sel.includes(r.id)} onChange={(e) => setSel(e.target.checked ? [...sel, r.id] : sel.filter((x) => x !== r.id))} />
+                  <input type="checkbox" className="mt-1 h-4 w-4 accent-brand-yellow" aria-label={`Select ${r.file_name}`} checked={sel.includes(r.id)} onChange={(e) => setSel(e.target.checked ? [...sel, r.id] : sel.filter((x) => x !== r.id))} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2"><h3 className="truncate text-sm font-bold" title={r.file_name}>{r.file_name}</h3>
-                      <Pill tone={r.classification === "TEST" ? "bg-orange-100 text-brand-orange" : "bg-slate-100 text-slate-700"}>{r.classification === "TEST" ? "TEST DATA" : "PRODUCTION"}</Pill>
+                      <Pill tone={r.classification === "TEST" ? "bg-brand-cream text-brand-accent" : "bg-slate-100 text-slate-700"}>{r.classification === "TEST" ? "TEST DATA" : "PRODUCTION"}</Pill>
                       <Pill tone="bg-blue-50 text-blue-700">{STATUS[r.status] ?? r.status}</Pill>
                       <Pill tone={r.cleanup_status === "NONE" ? "bg-slate-50 text-app-muted" : "bg-green-50 text-success"}>{CLEANUP[r.cleanup_status]}</Pill></div>
                     <p className="mt-0.5 text-xs text-app-muted">Batch <b>{r.batch_code}</b> · {fmtDateTimeY(r.created_at)} · by {r.uploaded_by ?? "—"} · {r.source_category}{r.campaign_name ? ` · ${r.campaign_name}` : ""}</p>

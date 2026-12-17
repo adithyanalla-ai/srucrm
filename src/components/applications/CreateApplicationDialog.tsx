@@ -50,8 +50,8 @@ export function LeadPicker({ onPick, role }: { onPick: (l: PickedLead) => void; 
 }
 
 export function OptionCard({ icon, title: t, text, button, onClick, loading, primary }: { icon: React.ReactNode; title: string; text: string; button: string; onClick: () => void; loading?: boolean; primary?: boolean }) {
-  return <div className={cn("flex flex-col rounded-xl border bg-white p-4 transition hover:shadow-md", primary ? "border-brand-orange/60" : "border-app-border")}>
-    <span className={cn("mb-3 grid h-10 w-10 place-items-center rounded-lg", primary ? "bg-orange-50 text-brand-orange" : "bg-slate-100 text-brand-charcoal")}>{icon}</span>
+  return <div className={cn("flex flex-col rounded-xl border bg-white p-4 transition hover:shadow-md", primary ? "border-brand-yellow" : "border-app-border")}>
+    <span className={cn("mb-3 grid h-10 w-10 place-items-center rounded-lg", primary ? "bg-brand-cream text-brand-accent" : "bg-slate-100 text-brand-charcoal")}>{icon}</span>
     <h3 className="text-sm font-bold">{t}</h3><p className="mt-1 flex-1 text-xs text-app-muted">{text}</p>
     <Button className="mt-4 w-full" variant={primary ? "primary" : "secondary"} loading={loading} onClick={onClick}>{button}</Button></div>;
 }
@@ -88,7 +88,7 @@ export function CreateApplicationDialog({ open, onOpenChange, role, lead: preset
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={titles[view]} description={desc[view]} className="max-w-3xl">
-      {back && <button type="button" className="mb-3 flex items-center gap-1 text-xs font-semibold text-brand-orange" onClick={() => setView(back)}><ArrowLeft className="h-3 w-3" />Back</button>}
+      {back && <button type="button" className="mb-3 flex items-center gap-1 text-xs font-semibold text-brand-accent" onClick={() => setView(back)}><ArrowLeft className="h-3 w-3" />Back</button>}
 
       {view === "method" && (
         <div className="space-y-3">

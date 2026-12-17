@@ -62,7 +62,7 @@ export function LeadDetail({ id, role }: { id: string; role: "ADMIN" | "COUNSELL
             {admin && closed && <Button onClick={reopen}><RotateCcw className="h-4 w-4" />Reopen</Button>}
           </div>
         </div>
-        {lead.next_follow_up_at && <p className={cn("mt-2 text-xs font-semibold", new Date(lead.next_follow_up_at) < new Date() ? "text-danger" : "text-brand-orange")}>Next follow-up: {fmtDateTimeY(lead.next_follow_up_at)}{new Date(lead.next_follow_up_at) < new Date() ? " — overdue" : ""}</p>}
+        {lead.next_follow_up_at && <p className={cn("mt-2 text-xs font-semibold", new Date(lead.next_follow_up_at) < new Date() ? "text-danger" : "text-brand-accent")}>Next follow-up: {fmtDateTimeY(lead.next_follow_up_at)}{new Date(lead.next_follow_up_at) < new Date() ? " — overdue" : ""}</p>}
       </header>
       <Tabs tabs={TABS} value={tab} onChange={setTab} className="border-b border-app-border bg-white px-2" />
       <div className="min-h-0 flex-1 overflow-y-auto bg-app-bg p-4">
@@ -121,10 +121,10 @@ function CallPanel({ lead, admin }: { lead: Lead; admin: boolean }) {
   };
   return (
     <Card className="p-4">
-      <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-bold">Log call / update lead</h3>{lead.mobile && <a href={telHref(lead.mobile)} className="text-xs font-semibold text-brand-orange">Dial {formatPhone(lead.mobile)}</a>}</div>
+      <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-bold">Log call / update lead</h3>{lead.mobile && <a href={telHref(lead.mobile)} className="text-xs font-semibold text-brand-accent">Dial {formatPhone(lead.mobile)}</a>}</div>
       {err && <div role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-danger">{err}</div>}
       <div className="mb-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Call outcome">
-        {OUTCOMES.map((o) => <button key={o.value} type="button" role="radio" aria-checked={outcome === o.value} onClick={() => setOutcome(outcome === o.value ? "" : o.value)} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold transition", outcome === o.value ? "border-brand-orange bg-orange-50 text-brand-orange" : "border-app-border bg-white text-app-muted hover:bg-slate-50")}>{o.label}</button>)}
+        {OUTCOMES.map((o) => <button key={o.value} type="button" role="radio" aria-checked={outcome === o.value} onClick={() => setOutcome(outcome === o.value ? "" : o.value)} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold transition", outcome === o.value ? "border-brand-yellow bg-brand-cream text-brand-accent" : "border-app-border bg-white text-app-muted hover:bg-slate-50")}>{o.label}</button>)}
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Lead status"><Select value={stage} onChange={(e) => setStage(e.target.value as Stage | "")}><option value="">Keep “{STAGE_MAP[lead.stage].label}”</option>{Object.values(STAGE_MAP).filter((s) => s.value !== lead.stage && (admin || s.value !== "ADMISSION_CONFIRMED")).map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</Select></Field>
@@ -132,7 +132,7 @@ function CallPanel({ lead, admin }: { lead: Lead; admin: boolean }) {
         <Field label="Call length (min)"><Input type="number" min={0} max={600} step="0.5" inputMode="decimal" value={mins} onChange={(e) => setMins(e.target.value)} /></Field>
       </div>
       <Field label="Notes" className="mt-3"><Textarea rows={3} maxLength={5000} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What did the student or parent say?" /></Field>
-      <label className="mt-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4 accent-[#F58220]" checked={fuOn || needsFu} disabled={needsFu} onChange={(e) => setFuOn(e.target.checked)} />Schedule a follow-up{needsFu && <span className="text-xs font-normal text-warn">(required for this choice)</span>}</label>
+      <label className="mt-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-4 w-4 accent-[#FFC914]" checked={fuOn || needsFu} disabled={needsFu} onChange={(e) => setFuOn(e.target.checked)} />Schedule a follow-up{needsFu && <span className="text-xs font-normal text-warn">(required for this choice)</span>}</label>
       {(fuOn || needsFu) && <div className="mt-2 grid gap-3 sm:grid-cols-3"><Field label="Date & time (IST)"><Input type="datetime-local" value={fuAt} onChange={(e) => setFuAt(e.target.value)} /></Field><Field label="Type"><Select value={fuType} onChange={(e) => setFuType(e.target.value as FollowUpType)}>{FOLLOW_UP_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Select></Field><Field label="Follow-up priority"><Select value={fuPri} onChange={(e) => setFuPri(e.target.value as Priority)}>{PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</Select></Field></div>}
       <div className="mt-4 flex justify-end"><Button variant="primary" size="lg" className="w-full sm:w-auto" loading={upd.isPending} onClick={() => save()}>Save</Button></div>
       {closing && <ClosureDialog open onOpenChange={(o) => !o && setClosing(null)} stage={closing} loading={upd.isPending} onConfirm={(r) => save(r)} />}
@@ -172,7 +172,7 @@ const Empty = ({ t }: { t: string }) => <Card className="p-6 text-center text-sm
 function Timeline({ id }: { id: string }) {
   const { data, isLoading } = useSub<Activity>("activities", id, "lead_activities"); const { data: dir } = useDirectory();
   if (isLoading) return <Skeleton className="h-40 w-full" />; if (!data?.length) return <Empty t="No activity yet." />;
-  return <Card className="p-4"><ol className="relative space-y-4 border-l-2 border-app-border pl-5">{data.map((a) => <li key={a.id} className="relative"><span className="absolute -left-[1.6rem] top-1.5 h-2.5 w-2.5 rounded-full bg-brand-orange ring-4 ring-white" /><p className="text-sm">{a.summary}</p><p className="text-xs text-app-muted">{a.actor_id ? nameOf(dir, a.actor_id) : "System"} · {fmtDateTimeY(a.created_at)}</p></li>)}</ol></Card>;
+  return <Card className="p-4"><ol className="relative space-y-4 border-l-2 border-app-border pl-5">{data.map((a) => <li key={a.id} className="relative"><span className="absolute -left-[1.6rem] top-1.5 h-2.5 w-2.5 rounded-full bg-brand-yellow ring-4 ring-white" /><p className="text-sm">{a.summary}</p><p className="text-xs text-app-muted">{a.actor_id ? nameOf(dir, a.actor_id) : "System"} · {fmtDateTimeY(a.created_at)}</p></li>)}</ol></Card>;
 }
 function Notes({ id }: { id: string }) {
   const { data } = useSub<{ id: string; body: string; author_id: string | null; created_at: string }>("notes", id, "lead_notes"); const { data: dir } = useDirectory(); const [t, setT] = useState(""); const upd = useUpdateLead({ quiet: true }); const { toast } = useToast();
@@ -193,7 +193,7 @@ function WhatsAppTab({ lead }: { lead: Lead }) {
   const { data, isLoading } = useSub<{ id: string; direction: string; body: string | null; status: string; created_at: string; template_name: string | null }>("wa", lead.id, "whatsapp_messages", "created_at");
   return <div className="space-y-3">
     <Card className="flex items-center justify-between p-3"><p className="text-sm text-app-muted">Messages received through the official WhatsApp Business number appear here.</p>{lead.mobile && <a href={waHref(lead.mobile)} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-semibold text-[#128C7E]">Open in WhatsApp ↗</a>}</Card>
-    {isLoading ? <Skeleton className="h-32" /> : !data?.length ? <Empty t="No WhatsApp messages stored for this lead." /> : <Card className="space-y-2 p-3">{[...data].reverse().map((m) => <div key={m.id} className={cn("flex", m.direction === "OUTBOUND" ? "justify-end" : "justify-start")}><div className={cn("max-w-[80%] rounded-2xl px-3 py-2 text-sm", m.direction === "OUTBOUND" ? "bg-orange-50" : "bg-slate-100")}><p className="whitespace-pre-wrap">{m.body ?? (m.template_name ? `[Template: ${m.template_name}]` : "[media]")}</p><p className="mt-0.5 text-[10px] text-app-muted">{fmtDateTimeY(m.created_at)}{m.direction === "OUTBOUND" ? ` · ${m.status.toLowerCase()}` : ""}</p></div></div>)}</Card>}
+    {isLoading ? <Skeleton className="h-32" /> : !data?.length ? <Empty t="No WhatsApp messages stored for this lead." /> : <Card className="space-y-2 p-3">{[...data].reverse().map((m) => <div key={m.id} className={cn("flex", m.direction === "OUTBOUND" ? "justify-end" : "justify-start")}><div className={cn("max-w-[80%] rounded-2xl px-3 py-2 text-sm", m.direction === "OUTBOUND" ? "bg-brand-cream" : "bg-slate-100")}><p className="whitespace-pre-wrap">{m.body ?? (m.template_name ? `[Template: ${m.template_name}]` : "[media]")}</p><p className="mt-0.5 text-[10px] text-app-muted">{fmtDateTimeY(m.created_at)}{m.direction === "OUTBOUND" ? ` · ${m.status.toLowerCase()}` : ""}</p></div></div>)}</Card>}
   </div>;
 }
 function FollowUps({ id }: { id: string }) {
@@ -221,7 +221,7 @@ function ApplicationTab({ lead, admin }: { lead: Lead; admin: boolean }) {
   return (
     <div className="space-y-3">
       <Card className="p-4"><h3 className="mb-2 text-sm font-bold">Admission application</h3>
-        {m?.method ? <div className="flex flex-wrap items-center gap-3 text-sm"><span className="font-mono font-semibold">{m.reference_number}</span><Badge tone="info">{m.method === "ONLINE" ? "Online" : "Offline"}</Badge><Badge tone="neutral">{APP_STATUS_LABEL[m.app_status ?? "DRAFT"] ?? m.app_status}</Badge><Link className="ml-auto text-sm font-semibold text-brand-orange hover:underline" href={appHref(role, m.id)}>Open application</Link></div>
+        {m?.method ? <div className="flex flex-wrap items-center gap-3 text-sm"><span className="font-mono font-semibold">{m.reference_number}</span><Badge tone="info">{m.method === "ONLINE" ? "Online" : "Offline"}</Badge><Badge tone="neutral">{APP_STATUS_LABEL[m.app_status ?? "DRAFT"] ?? m.app_status}</Badge><Link className="ml-auto text-sm font-semibold text-brand-accent hover:underline" href={appHref(role, m.id)}>Open application</Link></div>
           : <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-app-muted">No online or offline application has been created for this student.</p><Button size="sm" variant="primary" onClick={() => setCreateOpen(true)}><FilePlus2 className="h-4 w-4" />Create application</Button></div>}
         <CreateApplicationDialog open={createOpen} onOpenChange={setCreateOpen} role={role} lead={lead} />
       </Card>

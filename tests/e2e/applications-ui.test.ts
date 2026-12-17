@@ -62,6 +62,12 @@ describe.skipIf(!RUN)("applications UI (real browser)", () => {
     await vis(page.getByText("No applications yet")); await vis(page.getByText("Create an online application or upload a completed offline application to get started."));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const sumBox = await page.getByLabel("Application summary").boundingBox(); expect(sumBox!.height).toBeLessThan(150);
+    // Branding: Eject CRM chrome, original logo proportions, university workspace kept.
+    expect(await page.title()).toContain("Eject CRM");
+    const logo = page.locator("aside img[alt*='Eject Solutions']").first(); await vis(logo);
+    const lb = (await logo.boundingBox())!; expect(Math.abs(lb.width / lb.height - 180 / 87)).toBeLessThan(0.05);
+    await vis(page.locator("aside").getByText("by Eject Solutions")); await vis(page.locator("aside").getByText("Shri Rawatpura Sarkar University"));
+    expect(await page.locator("aside").getByText("SRU Admissions CRM").count()).toBe(0);
     await page.screenshot({ path: `${SHOTS}/dashboard-desktop.png` });
     await page.getByRole("button", { name: /^Create application/ }).first().click();
     const dlg = page.getByRole("dialog"); await vis(dlg.getByText("Create admission application")); await vis(dlg.getByText("Choose how you want to complete the application."));

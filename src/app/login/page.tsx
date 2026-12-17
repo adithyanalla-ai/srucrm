@@ -34,7 +34,7 @@ function Form() {
       <Field label="Email" error={errors.email?.message}><Input type="email" autoComplete="username" autoFocus {...register("email")} /></Field>
       <Field label="Password" error={errors.password?.message}><Input type="password" autoComplete="current-password" {...register("password")} /></Field>
       <Button type="submit" variant="primary" size="lg" className="w-full" loading={isSubmitting}>Sign in</Button>
-      <p className="text-center text-xs"><Link href="/forgot-password" className="font-semibold text-brand-red hover:underline">Forgot password?</Link></p>
+      <p className="text-center text-xs"><Link href="/forgot-password" className="font-semibold text-brand-charcoal hover:underline">Forgot password?</Link></p>
     </form>
   );
 }

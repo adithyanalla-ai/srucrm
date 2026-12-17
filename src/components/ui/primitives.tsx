@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger" | "outline"; size?: "sm" | "md" | "lg" | "icon"; loading?: boolean };
 export const Button = React.forwardRef<HTMLButtonElement, BtnProps>(function Button({ className, variant = "secondary", size = "md", loading, disabled, children, ...p }, ref) {
   const v = {
-    primary: "bg-brand-gradient text-white shadow-sm hover:brightness-110 active:brightness-95 border-transparent",
+    primary: "bg-brand-yellow text-brand-charcoal shadow-sm hover:brightness-110 active:brightness-95 border-transparent",
     secondary: "bg-white text-brand-charcoal border-app-border hover:bg-slate-50",
     outline: "bg-transparent text-brand-charcoal border-app-border hover:bg-white",
     ghost: "bg-transparent text-app-muted border-transparent hover:bg-slate-100 hover:text-brand-charcoal",
@@ -21,7 +21,7 @@ export const Button = React.forwardRef<HTMLButtonElement, BtnProps>(function But
   );
 });
 
-const field = "w-full rounded-lg border border-app-border bg-white px-3 text-sm text-brand-charcoal placeholder:text-slate-400 transition focus:border-brand-orange focus:outline-none focus:ring-2 focus:ring-brand-orange/20 disabled:bg-slate-50 disabled:text-slate-500";
+const field = "w-full rounded-lg border border-app-border bg-white px-3 text-sm text-brand-charcoal placeholder:text-slate-400 transition focus:border-brand-yellow focus:outline-none focus:ring-2 focus:ring-brand-yellow/40 disabled:bg-slate-50 disabled:text-slate-500";
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...p }, ref) {
   return <input ref={ref} className={cn(field, "h-9", className)} {...p} />;
 });
@@ -62,7 +62,7 @@ export const Spinner = ({ className }: { className?: string }) => <Loader2 class
 export function EmptyState({ title, description, action, icon }: { title: string; description?: string; action?: React.ReactNode; icon?: React.ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-orange-50 text-brand-orange">{icon ?? <Inbox className="h-5 w-5" />}</div>
+      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-brand-cream text-brand-accent">{icon ?? <Inbox className="h-5 w-5" />}</div>
       <p className="text-sm font-bold text-brand-charcoal">{title}</p>
       {description && <p className="mt-1 max-w-sm text-xs leading-relaxed text-app-muted">{description}</p>}
       {action && <div className="mt-4">{action}</div>}

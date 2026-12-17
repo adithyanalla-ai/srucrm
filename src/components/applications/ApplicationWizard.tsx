@@ -153,11 +153,11 @@ export function ApplicationWizard({ appId: initialId, initial, version, admin, r
       <div className="rounded-xl border border-app-border bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold">Application {pct}% complete</p>
           <p className="flex items-center gap-1.5 text-xs text-app-muted">{offlineErr ? <><CloudOff className="h-3.5 w-3.5 text-danger" />Not saved — retrying</> : saving ? "Saving…" : savedAt ? <><Check className="h-3.5 w-3.5 text-ok" />Draft saved {savedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</> : "Changes save automatically"}</p></div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Application completion"><div className="h-full rounded-full bg-brand-gradient transition-all" style={{ width: `${pct}%` }} /></div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Application completion"><div className="h-full rounded-full bg-brand-yellow transition-all" style={{ width: `${pct}%` }} /></div>
         <ol className="mt-3 grid grid-cols-3 gap-1.5 sm:grid-cols-6">{STEPS.map((s) => (
           <li key={s.n}><button type="button" disabled={s.n > maxStep} onClick={() => go(s.n)} aria-current={s.n === step ? "step" : undefined}
-            className={cn("w-full rounded-lg border px-2 py-1.5 text-left text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50", s.n === step ? "border-brand-orange bg-orange-50 text-brand-charcoal" : "border-app-border bg-white text-app-muted hover:border-slate-300")}>
-            <span className="block text-[10px] font-bold text-brand-orange">STEP {s.n}</span>{s.title}</button></li>))}</ol>
+            className={cn("w-full rounded-lg border px-2 py-1.5 text-left text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50", s.n === step ? "border-brand-yellow bg-brand-cream text-brand-charcoal" : "border-app-border bg-white text-app-muted hover:border-slate-300")}>
+            <span className="block text-[10px] font-bold text-brand-accent">STEP {s.n}</span>{s.title}</button></li>))}</ol>
       </div>
 
       <div className="rounded-xl border border-app-border bg-white p-4 sm:p-5">
@@ -173,12 +173,12 @@ export function ApplicationWizard({ appId: initialId, initial, version, admin, r
         ) : (
           <div className="space-y-6">
             {sections.map((sec) => (
-              <fieldset key={sec} className="space-y-4"><legend className="mb-2 text-xs font-bold uppercase tracking-wide text-brand-red">Section {sec} — {SECTION_TITLE[sec]}</legend>
+              <fieldset key={sec} className="space-y-4"><legend className="mb-2 text-xs font-bold uppercase tracking-wide text-brand-charcoal">Section {sec} — {SECTION_TITLE[sec]}</legend>
                 <div className="grid gap-4 sm:grid-cols-2">{defs.filter((d) => d.section === sec).map((f) => <FieldInput key={f.name} def={f} data={data} set={set} error={errors[f.name]} lookups={lookups} />)}</div>
                 {step === 4 && sec === "05" && <QualTable data={data} set={set} errors={errors} />}
               </fieldset>
             ))}
-            {step === 5 && <div className="space-y-2"><h3 className="text-xs font-bold uppercase tracking-wide text-brand-red">Upload documents</h3><p className="text-xs text-app-muted">Optional now — documents can also be added after submission. The checklist above records what is enclosed; uploads below are stored privately.</p>{idRef.current ? <ApplicationDocuments appId={idRef.current} canUpload admin={admin} /> : <p className="rounded-lg bg-slate-50 p-3 text-xs text-app-muted">Save the draft first — documents are attached to the saved application.</p>}</div>}
+            {step === 5 && <div className="space-y-2"><h3 className="text-xs font-bold uppercase tracking-wide text-brand-charcoal">Upload documents</h3><p className="text-xs text-app-muted">Optional now — documents can also be added after submission. The checklist above records what is enclosed; uploads below are stored privately.</p>{idRef.current ? <ApplicationDocuments appId={idRef.current} canUpload admin={admin} /> : <p className="rounded-lg bg-slate-50 p-3 text-xs text-app-muted">Save the draft first — documents are attached to the saved application.</p>}</div>}
           </div>
         )}
       </div>
