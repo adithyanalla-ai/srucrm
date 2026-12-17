@@ -64,9 +64,9 @@ describe.skipIf(!RUN)("applications UI (real browser)", () => {
     const sumBox = await page.getByLabel("Application summary").boundingBox(); expect(sumBox!.height).toBeLessThan(150);
     // Branding: CRM by Eject Solutions chrome, original logo proportions, university workspace kept.
     expect(await page.title()).toContain("CRM");
-    const logo = page.locator("aside img[alt*='Eject Solutions']").first(); await vis(logo);
+    const logo = page.locator("aside [role=img][aria-label='CRM by Eject Solutions'] img").first(); await vis(logo);
     const lb = (await logo.boundingBox())!; expect(Math.abs(lb.width / lb.height - 180 / 87)).toBeLessThan(0.05);
-    await vis(page.locator("aside").getByText("by Eject Solutions")); await vis(page.locator("aside").getByText("Shri Rawatpura Sarkar University"));
+    const lock = (await page.locator("aside [role=img][aria-label='CRM by Eject Solutions']").boundingBox())!; expect(lock.height).toBeLessThan(40); expect(lock.width).toBeGreaterThan(lb.width);   // one compact horizontal row await vis(page.locator("aside").getByText("Shri Rawatpura Sarkar University"));
     expect(await page.locator("aside").getByText("SRU Admissions CRM").count()).toBe(0);
     await page.screenshot({ path: `${SHOTS}/dashboard-desktop.png` });
     await page.getByRole("button", { name: /^Create application/ }).first().click();

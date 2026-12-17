@@ -1,5 +1,6 @@
 "use client";
 import { PRODUCT, UNIVERSITY } from "@/lib/brand";
+import { BrandLockup } from "@/components/brand-lockup";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -166,9 +167,8 @@ function Shell({ profile, children }: { profile: Profile; children: React.ReactN
 
   const Brand = ({ small }: { small?: boolean }) => (
     <div className="px-3 pb-2 pt-4">
-      <Link href={`${base}/dashboard`} aria-label={`${PRODUCT.name} ${PRODUCT.attribution}`} className="flex items-center gap-2.5">
-        <Image src={PRODUCT.logo.src} alt={PRODUCT.logo.alt} width={PRODUCT.logo.width} height={PRODUCT.logo.height} className={small ? "h-auto w-[44px]" : "h-auto w-[72px] shrink-0"} priority />
-        {!small && <div className="leading-tight"><p className="text-[14px] font-extrabold text-brand-charcoal">{PRODUCT.name}</p><p className="text-[10px] font-medium text-app-muted">{PRODUCT.attribution}</p></div>}
+      <Link href={`${base}/dashboard`} aria-label={`${PRODUCT.name} ${PRODUCT.attribution}`} className="flex">
+        {small ? <Image src={PRODUCT.logo.src} alt="" width={PRODUCT.logo.width} height={PRODUCT.logo.height} className="h-auto w-[44px]" priority /> : <BrandLockup size="sm" />}
       </Link>
       {!small && (
         <div className="mt-3 flex items-center gap-2 rounded-lg border border-app-border bg-app-bg px-2 py-1.5">
