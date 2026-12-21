@@ -64,6 +64,7 @@ const hasNot = (l: any, t: string) => expect.poll(() => l.innerText(), { timeout
 const cnt = (l: any, c: number) => expect.poll(() => l.count(), { timeout: 30_000 }).toBe(c);
 const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const rows = () => page.locator('[data-testid="social-row"]');
+  const openDetails = async () => { const d = page.locator('[data-testid="social-details"]'); if (!(await d.isVisible())) await page.getByRole("button", { name: "Student info" }).click(); await vis(d); };
 let C1: any, C2: any, C3: any;
 
 describe.skipIf(!RUN)("Social Inbox (real browser)", () => {
@@ -94,15 +95,15 @@ describe.skipIf(!RUN)("Social Inbox (real browser)", () => {
   it("opens a conversation: message history, student panel, unread cleared, no mobile and 'Not a lead yet'", async () => {
     await rows().filter({ hasText: "Ravi Kumar" }).first().click();
     await has(page.locator('[data-testid="social-messages"]'), "B.Tech admission"); await has(page.locator('[data-testid="social-messages"]'), "what is the fee"); await cnt(page.locator('[data-testid="social-bubble"]'), 2);
-    await has(page.locator('[data-testid="social-details"]'), "Not a lead yet"); await has(page.locator('[data-testid="social-details"]'), "Unassigned");
+    await openDetails(); await has(page.locator('[data-testid="social-details"]'), "Not a lead yet"); await has(page.locator('[data-testid="social-details"]'), "Unassigned"); await page.keyboard.press("Escape");
     await expect.poll(async () => (await adm("select unread_count from public.social_conversations where id=$1", [C1.conversation_id]))[0].unread_count, { timeout: 30_000 }).toBe(0);
     await page.screenshot({ path: `${SHOTS}/social-inbox-thread.png` });
   });
 
   it("administrator assigns the conversation; the counsellor is notified; an internal note is saved and marked internal", async () => {
-    await page.getByRole("button", { name: "Assign counsellor" }).click(); await page.getByLabel("Counsellor").selectOption(ana); await page.getByRole("button", { name: "Assign", exact: true }).click();
+    await openDetails(); await page.getByRole("button", { name: "Assign counsellor" }).click(); await page.getByLabel("Counsellor").selectOption(ana); await page.getByRole("button", { name: "Assign", exact: true }).click();
     await expect.poll(async () => (await adm("select assigned_to from public.social_conversations where id=$1", [C1.conversation_id]))[0].assigned_to, { timeout: 30_000 }).toBe(ana);
-    await page.getByRole("tab", { name: "Internal note" }).click(); await page.getByLabel("Internal note").fill("Spoke on Instagram: wants CSE"); await page.getByRole("button", { name: "Add" }).click();
+    await page.keyboard.press("Escape"); await page.getByRole("tab", { name: "Internal note" }).click(); await page.getByLabel("Internal note").fill("Spoke on Instagram: wants CSE"); await page.getByRole("button", { name: "Add" }).click();
     await cnt(page.locator('[data-testid="social-note"]'), 1); await has(page.locator('[data-testid="social-note"]'), "Internal note");
     expect(await n("select count(*)::int n from public.notifications where user_id='" + ana + "' and kind='SOCIAL_ASSIGNED'")).toBe(1);
   });
@@ -121,13 +122,13 @@ describe.skipIf(!RUN)("Social Inbox (real browser)", () => {
   });
 
   it("counsellor converts the enquiry into a lead after collecting a mobile: the conversation is linked and the lead appears for them", async () => {
-    await page.goto(base + `/counsellor/social-inbox?c=${C1.conversation_id}`); await vis(page.locator('[data-testid="social-details"]'));
+    await page.goto(base + `/counsellor/social-inbox?c=${C1.conversation_id}`); await openDetails();
     await page.getByRole("button", { name: "Create lead" }).click(); await page.getByRole("dialog").getByLabel("Mobile (10 digits)").fill("9840123456"); await page.getByRole("dialog").getByLabel("Programme").fill("B.Tech CSE");
     await page.getByRole("dialog").getByRole("button", { name: "Create lead" }).click();
     await expect.poll(async () => (await adm("select lead_id from public.social_conversations where id=$1", [C1.conversation_id]))[0].lead_id, { timeout: 30_000 }).not.toBeNull();
     const l = (await adm("select l.* from public.leads l join public.social_conversations c on c.lead_id=l.id where c.id=$1", [C1.conversation_id]))[0];
     expect(l).toMatchObject({ assigned_to: ana, stage: "NEW_LEAD", acquisition_source: "META" }); expect(l.lead_code).toMatch(/^SRU27-/);
-    await has(page.locator('[data-testid="social-details"]'), l.lead_code); await page.getByRole("tab", { name: "Converted" }).click(); await cnt(rows(), 1);
+    await has(page.locator('[data-testid="social-details"]'), l.lead_code); await page.keyboard.press("Escape"); await page.getByRole("tab", { name: "Converted" }).click(); await cnt(rows(), 1);
     await page.goto(base + "/counsellor/leads"); await has(page.locator("main"), "Ravi Kumar");
   });
 
@@ -157,7 +158,7 @@ describe.skipIf(!RUN)("Social Inbox (real browser)", () => {
     await ctx.close(); ctx = await browser.newContext({ viewport: { width: 390, height: 800 } }); page = await ctx.newPage(); await login(admin, "admin.one@sru.test");
     await page.goto(base + "/admin/social-inbox"); await cnt(rows(), 4); expect(await overflow()).toBeLessThanOrEqual(1); expect(await page.locator('[data-testid="social-thread"]').isVisible()).toBe(false);
     await rows().first().click(); await vis(page.locator('[data-testid="social-thread"]')); expect(await overflow()).toBeLessThanOrEqual(1);
-    await page.getByRole("button", { name: "Details" }).click(); await vis(page.locator('[data-testid="social-details"]')); expect(await overflow()).toBeLessThanOrEqual(1); await page.screenshot({ path: `${SHOTS}/social-mobile-details.png` });
-    await page.getByRole("button", { name: /Back to messages/ }).click(); await page.getByRole("button", { name: "Back to conversations" }).click(); await vis(page.locator('[data-testid="social-list"]'));
+    await page.getByRole("button", { name: "Student info" }).click(); await vis(page.locator('[data-testid="social-details"]')); expect(await overflow()).toBeLessThanOrEqual(1); await page.screenshot({ path: `${SHOTS}/social-mobile-details.png` });
+    await page.keyboard.press("Escape"); await page.getByRole("button", { name: "Back to conversations" }).click(); await vis(page.locator('[data-testid="social-list"]'));
   });
 });

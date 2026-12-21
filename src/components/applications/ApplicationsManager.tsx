@@ -136,11 +136,11 @@ export function ApplicationsManager({ role }: { role: "ADMIN" | "COUNSELLOR" }) 
               <td className="px-2.5 py-2"><Checks a={a} /></td>
               <td className="px-2 py-1.5"><Actions a={a} role={role} onRemove={setRemoving} /></td></tr>); })}</tbody></table></Card>
         <ul className="grid gap-2 md:grid-cols-2 xl:hidden" aria-label="Applications">{rows.map((a) => { const st = effectiveStatus(a); return (
-          <li key={a.id}><Card className="space-y-2 p-3" data-testid="application-card">
-            <div className="flex items-start justify-between gap-2"><div className="min-w-0"><LeadId a={a} base={base} /><Link className="mt-1 block truncate font-semibold" href={`${base}/leads/${a.lead_id}`}>{a.leads?.full_name}</Link></div><Badge tone={statusTone(st)} dot>{APP_STATUS_LABEL[st] ?? st}</Badge></div>
-            <p className="font-mono text-[11px] text-app-muted">{a.reference_number ?? "—"} · {a.method === "ONLINE" ? "Online" : a.method === "OFFLINE" ? "Offline" : "Manual"}</p>
-            <p className="text-xs text-app-muted">{a.programme ?? "—"} · {nameOf(dir, a.leads?.assigned_to ?? null)} · {fmtDateTime(a.submitted_at ?? a.created_at)}</p>
-            <div className="flex items-center justify-between gap-2"><Checks a={a} /><Actions a={a} role={role} onRemove={setRemoving} /></div></Card></li>); })}</ul>
+          <li key={a.id} className="min-w-0"><Card className="min-w-0 space-y-2 p-3" data-testid="application-card">
+            <div className="flex min-w-0 items-start justify-between gap-2"><div className="min-w-0"><LeadId a={a} base={base} /><Link className="mt-1 block truncate font-semibold" href={`${base}/leads/${a.lead_id}`}>{a.leads?.full_name}</Link></div><Badge tone={statusTone(st)} dot>{APP_STATUS_LABEL[st] ?? st}</Badge></div>
+            <p className="break-all font-mono text-[11px] text-app-muted">{a.reference_number ?? "—"} · {a.method === "ONLINE" ? "Online" : a.method === "OFFLINE" ? "Offline" : "Manual"}</p>
+            <p className="break-words text-xs text-app-muted">{a.programme ?? "—"} · {nameOf(dir, a.leads?.assigned_to ?? null)} · {fmtDateTime(a.submitted_at ?? a.created_at)}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2"><Checks a={a} /><Actions a={a} role={role} onRemove={setRemoving} /></div></Card></li>); })}</ul>
         </>
       )}
       {removing && <RemoveApplicationDialog appId={removing.id} open onOpenChange={(o) => !o && setRemoving(null)} />}

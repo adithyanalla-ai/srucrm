@@ -15,7 +15,7 @@ export const Button = React.forwardRef<HTMLButtonElement, BtnProps>(function But
   const s = { sm: "h-8 px-2.5 text-xs gap-1.5", md: "h-9 px-3.5 text-sm gap-2", lg: "h-11 px-5 text-sm gap-2", icon: "h-9 w-9 p-0" }[size];
   return (
     <button ref={ref} disabled={disabled || loading} aria-busy={loading || undefined}
-      className={cn("inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-lg border font-semibold transition disabled:cursor-not-allowed disabled:opacity-50", v, s, className)} {...p}>
+      className={cn("inline-flex max-w-full shrink-0 select-none items-center justify-center whitespace-nowrap rounded-lg border font-semibold transition disabled:cursor-not-allowed disabled:opacity-50", v, s, className)} {...p}>
       {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}{children}
     </button>
   );
@@ -81,9 +81,9 @@ export function ErrorState({ message, onRetry }: { message?: string; onRetry?: (
 }
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: React.ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div><h1 className="text-xl font-bold tracking-tight text-brand-charcoal">{title}</h1>{description && <p className="mt-0.5 text-sm text-app-muted">{description}</p>}</div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0 flex-1 basis-72"><h1 className="break-words text-xl font-bold tracking-tight text-brand-charcoal">{title}</h1>{description && <p className="mt-0.5 max-w-3xl text-sm text-app-muted">{description}</p>}</div>
+      {actions && <div className="flex max-w-full flex-wrap items-center gap-2 max-sm:w-full max-sm:[&_button]:h-auto max-sm:[&_button]:min-h-9 max-sm:[&_button]:whitespace-normal max-sm:[&_button]:py-1.5 max-sm:[&_button]:text-left">{actions}</div>}
     </div>
   );
 }

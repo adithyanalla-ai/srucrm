@@ -82,7 +82,7 @@ export function LeadsTable({ role, base, fixed, hideAssignee }: { role: "ADMIN" 
       </div>}
       <Card className="p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <form className="relative min-w-[14rem] flex-1" onSubmit={(e) => { e.preventDefault(); set({ q: qText || undefined }); }}>
+          <form className="relative min-w-[min(14rem,100%)] flex-1" onSubmit={(e) => { e.preventDefault(); set({ q: qText || undefined }); }}>
             <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-app-muted" />
             <Input aria-label="Search leads" className="pl-8" placeholder="Search name, mobile or lead ID" value={qText} onChange={(e) => setQText(e.target.value)} />
           </form>

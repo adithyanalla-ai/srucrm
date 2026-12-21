@@ -45,7 +45,7 @@ export function AssignmentsView({ unassignedOnly }: { unassignedOnly?: boolean }
   };
   return (
     <div className="space-y-4">
-      <PageHeader title={unassignedOnly ? "Unassigned Leads" : "Lead Assignment"} description="Assign leads manually, in bulk, or by even distribution. Unavailable or deactivated counsellors never receive leads." actions={<div className="flex gap-2"><Button onClick={toggle} aria-pressed={!!auto.data}>Auto-assign: {auto.data ? "On" : "Off"}</Button><Button variant="primary" loading={busy && !pv} onClick={openPreview}>Distribute all unassigned evenly</Button></div>} />
+      <PageHeader title={unassignedOnly ? "Unassigned Leads" : "Lead Assignment"} description="Assign leads manually, in bulk, or by even distribution. Unavailable or deactivated counsellors never receive leads." actions={<div className="flex flex-wrap gap-2"><Button onClick={toggle} aria-pressed={!!auto.data}>Auto-assign: {auto.data ? "On" : "Off"}</Button><Button variant="primary" loading={busy && !pv} onClick={openPreview}>Distribute all unassigned evenly</Button></div>} />
       <Dialog open={!!pv} onOpenChange={(o) => !o && !busy && setPv(null)} title="Distribute all unassigned leads equally" description="Daily targets are used for performance monitoring only. They do not restrict lead assignment." className="max-w-lg">
         {pv && <div className="space-y-3 text-sm">
           {pv.reason ? <p className="rounded-lg bg-amber-50 p-3 text-warn">{pv.reason}.</p> : <>

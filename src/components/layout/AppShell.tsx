@@ -8,6 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Bell, ChevronsLeft, ChevronsRight, LogOut, Menu, Search, Wifi, WifiOff, X } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useContainerWidth } from "@/hooks/useContainerWidth";
 import { cn, initials, relativeTime } from "@/lib/utils";
 import type { Profile, Notification } from "@/lib/types";
 import { ADMIN_NAV, COUNSELLOR_MOBILE_NAV, COUNSELLOR_NAV, type NavGroup, type NavItem } from "./nav";
@@ -15,7 +16,6 @@ import { unwrap, useNavCounts } from "@/hooks/useData";
 import { useRealtimeSync } from "@/hooks/useRealtime";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { Input, Skeleton } from "@/components/ui/primitives";
-import { Badge } from "@/components/ui/badges";
 import { useToast } from "@/components/ui/toast";
 import { SCOPES, SCOPE_LABEL, ScopeProvider, useScope, withScope, type Scope } from "@/hooks/useScope";
 import { FlaskConical } from "lucide-react";
@@ -63,8 +63,9 @@ function NavList({ groups, collapsed, onNavigate }: { groups: NavGroup[]; collap
 }
 
 function GlobalSearch({ base }: { base: string }) {
-  const [q, setQ] = useState(""); const [open, setOpen] = useState(false); const router = useRouter(); const box = useRef<HTMLDivElement>(null);
+  const [q, setQ] = useState(""); const [open, setOpen] = useState(false); const router = useRouter(); const box = useRef<HTMLDivElement | null>(null);
   const term = q.trim(); const { scope } = useScope();
+  const [sizeRef, boxW] = useContainerWidth<HTMLDivElement>(); const showHint = boxW >= 300;       // the shortcut hint only appears when the field is wide enough to keep the text clear of it
   const { data, isFetching } = useQuery({
     queryKey: ["global-search", scope, term], enabled: term.length >= 2,
     queryFn: async () => {
@@ -75,12 +76,12 @@ function GlobalSearch({ base }: { base: string }) {
   useEffect(() => { const h = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, []);
   useEffect(() => { const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); (box.current?.querySelector("input") as HTMLInputElement)?.focus(); } }; window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h); }, []);
   return (
-    <div ref={box} className="relative w-full max-w-md">
+    <div ref={(n) => { box.current = n; sizeRef(n); }} className="relative min-w-0 max-w-md flex-1">
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
-      <Input aria-label="Search leads" role="combobox" aria-expanded={open} className="pl-9 pr-14" placeholder="Search name, phone or lead ID…" value={q}
+      <Input aria-label="Search leads" role="combobox" aria-expanded={open} className={cn("truncate pl-9", showHint ? "pr-[4.5rem]" : "pr-3")} placeholder={boxW >= 230 ? "Search name, phone or lead ID…" : "Search leads…"} value={q}
         onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
         onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); if (e.key === "Enter" && data?.[0]) { router.push(`${base}/leads/${data[0].id}`); setOpen(false); } }} />
-      <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-app-border bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 sm:block">Ctrl K</kbd>
+      {showHint && <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 whitespace-nowrap rounded border border-app-border bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">Ctrl K</kbd>}
       {open && term.length >= 2 && (
         <div className="absolute left-0 right-0 top-11 z-30 overflow-hidden rounded-xl border border-app-border bg-white shadow-xl">
           {isFetching && !data ? <div className="space-y-2 p-3"><Skeleton className="h-8" /><Skeleton className="h-8" /></div>
@@ -110,8 +111,8 @@ function NotificationBell({ base }: { base: string }) {
   const markAll = async () => { const { error } = await supabaseBrowser().rpc("crm_mark_notifications_read", { p_ids: null }); if (error) toast("error", error.message); qc.invalidateQueries({ queryKey: ["notifications"] }); qc.invalidateQueries({ queryKey: ["nav-counts"] }); };
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen((o) => !o)} aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} aria-expanded={open} className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100">
-        <Bell className="h-[18px] w-[18px]" />{unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold text-white">{unread > 99 ? "99+" : unread}</span>}
+      <button onClick={() => setOpen((o) => !o)} aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} aria-expanded={open} className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100">
+        <Bell className="h-[18px] w-[18px]" />{unread > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[9px] font-bold text-white ring-2 ring-white">{unread > 99 ? "99+" : unread}</span>}
       </button>
       {open && (
         <div className="absolute right-0 top-11 z-30 w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-app-border bg-white shadow-xl">
@@ -133,12 +134,12 @@ function NotificationBell({ base }: { base: string }) {
   );
 }
 
-function ScopeSwitcher() {
+function ScopeSwitcher({ className }: { className?: string }) {
   const { scope, setScope } = useScope();
   return (
-    <label className={cn("hidden items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold md:inline-flex", scope === "PRODUCTION" ? "border-app-border bg-white text-slate-600" : "border-brand-yellow bg-brand-cream text-[#B45309]")}>
+    <label className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2 text-[11px] font-semibold",className, scope === "PRODUCTION" ? "border-app-border bg-white text-slate-600" : "border-brand-yellow bg-brand-cream text-[#B45309]")}>
       <FlaskConical className="h-3.5 w-3.5" aria-hidden /><span className="sr-only">Lead data</span>
-      <select aria-label="Lead data scope" value={scope} onChange={(e) => setScope(e.target.value as Scope)} className="bg-transparent text-[11px] font-semibold outline-none">
+      <select aria-label="Lead data scope" value={scope} onChange={(e) => setScope(e.target.value as Scope)} className="w-full min-w-0 bg-transparent text-[11px] font-semibold outline-none">
         {SCOPES.map((s) => <option key={s} value={s}>{SCOPE_LABEL[s]}</option>)}
       </select>
     </label>
@@ -194,28 +195,33 @@ function Shell({ profile, children }: { profile: Profile; children: React.ReactN
           <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] animate-slidein-left flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between pr-2"><Brand /><button onClick={() => setMobileOpen(false)} className="rounded-md p-2 hover:bg-slate-100" aria-label="Close menu"><X className="h-4 w-4" /></button></div>
             <Suspense fallback={null}><NavList groups={groups} collapsed={false} onNavigate={() => setMobileOpen(false)} /></Suspense>
+            <div className="space-y-2 border-t border-app-border p-3 sm:hidden">
+              <p className="truncate text-xs font-bold" title={profile.full_name}>{profile.full_name} <span className="font-semibold text-app-muted">· {admin ? "Administrator" : "Counsellor"}</span></p>
+              <ScopeSwitcher className="w-full" />
+              <button onClick={signOut} className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-app-border text-xs font-semibold text-slate-600 hover:bg-slate-50"><LogOut className="h-4 w-4" />Sign out</button>
+            </div>
           </aside></div>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-app-border bg-white/90 px-3 backdrop-blur sm:px-5">
-          <button onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-app-border bg-white/90 px-3 backdrop-blur sm:gap-3 sm:px-5">
+          <button onClick={() => setMobileOpen(true)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="Open menu"><Menu className="h-5 w-5" /></button>
           <GlobalSearch base={base} />
-          <div className="ml-auto flex items-center gap-1 sm:gap-2">
-            <span className={cn("hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex", live === "live" ? "bg-green-50 text-ok" : "bg-amber-50 text-warn")} role="status" title={live === "live" ? "Receiving live updates" : "Reconnecting — changes will be reconciled automatically"}>
-              {live === "live" ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}{live === "live" ? "Live" : live === "connecting" ? "Connecting" : "Reconnecting"}
+          <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            <span className={cn("hidden h-8 shrink-0 items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold md:inline-flex", live === "live" ? "bg-green-50 text-ok" : "bg-amber-50 text-warn")} role="status" title={live === "live" ? "Receiving live updates" : "Reconnecting — changes will be reconciled automatically"}>
+              {live === "live" ? <Wifi className="h-3.5 w-3.5 shrink-0" /> : <WifiOff className="h-3.5 w-3.5 shrink-0" />}<span className="hidden xl:inline">{live === "live" ? "Live" : live === "connecting" ? "Connecting" : "Reconnecting"}</span><span className="sr-only xl:hidden">{live === "live" ? "Live" : "Reconnecting"}</span>
             </span>
-            <ScopeSwitcher />
+            <ScopeSwitcher className="hidden w-[8.5rem] sm:inline-flex xl:w-[10.5rem]" />
             <NotificationBell base={base} />
-            <div className="flex items-center gap-2 border-l border-app-border pl-2 sm:pl-3">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-yellow text-xs font-bold text-brand-charcoal" aria-hidden>{initials(profile.full_name)}</span>
-              <div className="hidden leading-tight md:block"><p className="text-[13px] font-bold">{profile.full_name}</p><Badge tone={admin ? "orange" : "info"}>{admin ? "Administrator" : "Counsellor"}</Badge></div>
-              <button onClick={signOut} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-danger" aria-label="Sign out"><LogOut className="h-4 w-4" /></button>
+            <div className="flex shrink-0 items-center gap-2 border-l border-app-border pl-2 sm:pl-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-yellow text-xs font-bold text-brand-charcoal" aria-hidden>{initials(profile.full_name)}</span>
+              <div className="hidden min-w-0 max-w-[9rem] leading-tight lg:block xl:max-w-[12rem]"><p className="truncate text-[13px] font-bold" title={profile.full_name}>{profile.full_name}</p><span className="block text-[10px] font-semibold text-app-muted">{admin ? "Administrator" : "Counsellor"}</span></div>
+              <button onClick={signOut} className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-danger sm:flex" aria-label="Sign out"><LogOut className="h-4 w-4" /></button>
             </div>
           </div>
         </header>
         <TestingBanner />
-        <main id="main" className={cn("mx-auto w-full max-w-[1500px] flex-1 px-3 py-5 sm:px-6", !admin && "pb-24 lg:pb-8")}>{children}</main>
+        <main id="main" className={cn("mx-auto w-full min-w-0 max-w-[1500px] flex-1 px-3 py-5 sm:px-6", !admin && "pb-24 lg:pb-8")}>{children}</main>
         {!admin && (
           <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-app-border bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
             {COUNSELLOR_MOBILE_NAV.map((it) => {

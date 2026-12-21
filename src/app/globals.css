@@ -16,5 +16,7 @@ html, body { font-family: Poppins, ui-sans-serif, system-ui, sans-serif; backgro
 .skeleton { position: relative; overflow: hidden; background: #EEF0F3; border-radius: 6px; }
 .skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent); animation: shimmer 1.4s infinite; }
 @media (prefers-reduced-motion: reduce) { .skeleton::after, .animate-slidein, .animate-fadein { animation: none !important; } }
+/* grid items default to min-width:auto and can force a whole page wider than the screen (long names, URLs): let every grid cell shrink */
+.grid > * { min-width: 0; }
 .scroll-thin::-webkit-scrollbar { height: 8px; width: 8px; }
 .scroll-thin::-webkit-scrollbar-thumb { background: #D0D5DD; border-radius: 8px; }
