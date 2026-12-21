@@ -19,7 +19,7 @@ export function bearerOk(header: string | null, token: string | undefined): bool
 }
 
 /** FORMSPREE is LEGACY: Formspree was discontinued; the value remains only so historical events/rows stay readable and recoverable. */
-export type Provider = "META_LEADS" | "WEBSITE" | "FORMSPREE" | "WHATSAPP" | "AI_CALLING";
+export type Provider = "META_LEADS" | "WEBSITE" | "FORMSPREE" | "WHATSAPP" | "AI_CALLING" | "META_INSTAGRAM" | "META_FACEBOOK";
 const MAX_ATTEMPTS = 8;
 // Student enquiries must not be abandoned after a few hours of CRM downtime: ~10 days of retries (back-off is capped at 6 h) before an administrator is alerted.
 const maxAttempts = (provider: Provider) => (provider === "WEBSITE" || provider === "FORMSPREE" ? 48 : MAX_ATTEMPTS);

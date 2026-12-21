@@ -95,6 +95,15 @@ When a counsellor registers a **new student directly through an application** an
 * A private record is kept in `application_deletions` (`lead_deleted = true`) and in `audit_logs`. Lead IDs and application numbers come from sequences and are never reused. Counts, dashboards and sidebar badges are derived from live rows, so they follow immediately (plus realtime invalidation).
 * Verification: `docs/sql/verify_0026.sql` (read-only, one result table). Existing production students are never deleted by the migration.
 
+## 3c. Social Inbox — Instagram DM + Facebook Messenger (migration 0027)
+
+Official Meta Messenger / Instagram Messaging webhooks feed a **Social Inbox** (Communication → Social Inbox). An incoming message creates a *conversation*,
+never a lead; staff convert a conversation (normal lead pipeline: duplicate detection, immutable Lead ID, assignment) or link an existing lead.
+Nothing is sent automatically; CRM replies are off until `META_MESSAGING_SEND_ENABLED=true`. The Meta Lead Ads card stays but is inactive.
+Setup, env vars, callback URL, permissions, App Review and the production checklist: [docs/META_MESSAGING_SETUP.md](docs/META_MESSAGING_SETUP.md).
+Apply `supabase/migrations/0027_social_messaging_inbox.sql`, then run `docs/sql/verify_0027.sql` (20 rows, all `ok = true`) **before** deploying the build that contains it
+(the sidebar badge and dashboard cards degrade gracefully if the migration is missing).
+
 ## 4. Meta Lead Ads
 1. Create a Meta app (Business), add **Webhooks**, subscribe your Page to `leadgen`.
 2. Callback URL `https://<crm>/api/webhooks/meta`, verify token = `META_VERIFY_TOKEN`.

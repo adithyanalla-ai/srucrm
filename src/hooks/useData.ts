@@ -35,7 +35,12 @@ export function useNavCounts() {
   const { scope } = useScope();
   return useQuery({
     queryKey: ["nav-counts", scope],
-    queryFn: async () => unwrap(await supabaseBrowser().rpc("crm_nav_counts", { p_scope: scope })) as Record<string, number>,
+    queryFn: async (): Promise<Record<string, number>> => {
+      const base = unwrap(await supabaseBrowser().rpc("crm_nav_counts", { p_scope: scope })) as Record<string, number>;
+      // Social unread badge. Separate call so a database that has not received migration 0027 yet keeps working (badge simply stays hidden).
+      const social = await supabaseBrowser().rpc("crm_social_unread_count", { p_scope: scope });
+      return { ...base, unread_social: social.error ? 0 : Number(social.data ?? 0) };
+    },
     refetchInterval: 60_000,
   });
 }

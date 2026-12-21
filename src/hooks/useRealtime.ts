@@ -20,6 +20,8 @@ export function bindCrmListeners<C extends Listener>(channel: C, bump: (group: s
   t("notifications", "nt", ["notifications", "nav-counts"]);
   t("whatsapp_messages", "wa", ["wa", "nav-counts", "queue"]);
   t("whatsapp_conversations", "wc", ["wa", "nav-counts"]);
+  t("social_conversations", "sc", ["social-conversations", "social-stats", "social-unread", "notifications", "nav-counts"]);
+  t("social_messages", "sm", ["social-messages", "social-conversations", "social-stats"]);
   t("lead_activities", "act", ["lead", "recent-activity", "recent-status"]);
   t("lead_status_history", "sh", ["lead", "recent-status", "performance", "team"]);
   t("call_logs", "cl", ["lead", "calls", "performance", "team"]);
