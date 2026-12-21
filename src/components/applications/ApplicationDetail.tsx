@@ -2,7 +2,8 @@
 import { BLANK_FORM_URL } from "@/lib/applications/template";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Download, FileDown, FileText, History, Info, ShieldCheck, XCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Ban, CheckCircle2, Download, FileDown, FileText, History, Info, ShieldCheck, Trash2, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badges";
 import { Button, Card, EmptyState, ErrorState, Field, Input, Select, Skeleton, Textarea } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
@@ -14,10 +15,11 @@ import { fmtDateTime } from "@/lib/utils";
 import { ApplicationWizard } from "./ApplicationWizard";
 import { ApplicationReview } from "./ApplicationReview";
 import { ApplicationDocuments } from "./ApplicationDocuments";
+import { RemoveApplicationDialog } from "./RemoveApplicationDialog";
 
 export const statusTone = (s: string) => ({ DRAFT: "neutral", AWAITING_FORM: "warn", SUBMITTED: "info", FORM_RECEIVED: "info", DOCUMENTS_PENDING: "warn", UNDER_REVIEW: "purple", APPROVED: "ok", REJECTED: "danger", WITHDRAWN: "neutral", TRACKED: "neutral" } as const)[s as "DRAFT"] ?? "neutral";
 const VSTATUS: Record<string, string> = { NOT_STARTED: "Not started", PENDING: "Pending", VERIFIED: "Verified", REJECTED: "Rejected" };
-const EVENT: Record<string, string> = { CREATED: "Application created", DRAFT_SAVED: "Draft saved", SUBMITTED: "Application submitted", DOCUMENT_UPLOADED: "Document uploaded", DOCUMENT_REPLACED: "Document replaced", DOCUMENT_VERIFIED: "Document verified", DOCUMENT_REJECTED: "Document rejected", DOCUMENT_PENDING: "Document set to pending", PDF_SNAPSHOT_CREATED: "Official PDF snapshot stored", PREFILLED_DOWNLOADED: "Pre-filled form downloaded", PDF_DOWNLOADED: "Application PDF downloaded", DOCUMENT_DOWNLOADED: "Document downloaded", BLANK_DOWNLOADED: "Blank form downloaded", REVIEW_UPDATE: "Review details updated", REVIEW_UNDER_REVIEW: "Marked under review", REVIEW_DOCUMENTS_PENDING: "Marked documents pending", REVIEW_APPROVE: "Approved", REVIEW_REJECT: "Rejected", REVIEW_WITHDRAW: "Withdrawn" };
+const EVENT: Record<string, string> = { CREATED: "Application created", CANCELLED: "Application cancelled by an administrator", DRAFT_SAVED: "Draft saved", SUBMITTED: "Application submitted", DOCUMENT_UPLOADED: "Document uploaded", DOCUMENT_REPLACED: "Document replaced", DOCUMENT_VERIFIED: "Document verified", DOCUMENT_REJECTED: "Document rejected", DOCUMENT_PENDING: "Document set to pending", PDF_SNAPSHOT_CREATED: "Official PDF snapshot stored", PREFILLED_DOWNLOADED: "Pre-filled form downloaded", PDF_DOWNLOADED: "Application PDF downloaded", DOCUMENT_DOWNLOADED: "Document downloaded", BLANK_DOWNLOADED: "Blank form downloaded", REVIEW_UPDATE: "Review details updated", REVIEW_UNDER_REVIEW: "Marked under review", REVIEW_DOCUMENTS_PENDING: "Marked documents pending", REVIEW_APPROVE: "Approved", REVIEW_REJECT: "Rejected", REVIEW_WITHDRAW: "Withdrawn" };
 
 function ReviewPanel({ id, a }: { id: string; a: NonNullable<ReturnType<typeof useApplication>["data"]> }) {
   const { toast } = useToast(); const inv = useInvalidateCrm(); const [busy, setBusy] = useState<string | null>(null);
@@ -36,13 +38,13 @@ function ReviewPanel({ id, a }: { id: string; a: NonNullable<ReturnType<typeof u
       <div className="flex flex-wrap gap-2"><Button loading={busy === "UPDATE"} onClick={() => act("UPDATE")}>Save details</Button>
         {!done && <><Button loading={busy === "UNDER_REVIEW"} onClick={() => act("UNDER_REVIEW")}>Mark under review</Button><Button loading={busy === "DOCUMENTS_PENDING"} onClick={() => act("DOCUMENTS_PENDING")}>Documents pending</Button>
           <Button variant="primary" loading={busy === "APPROVE"} onClick={() => act("APPROVE", "Approve this application? Approval does not confirm the admission.")}><CheckCircle2 className="h-4 w-4" />Approve</Button>
-          <Button variant="danger" loading={busy === "REJECT"} onClick={() => act("REJECT", "Reject this application?")}><XCircle className="h-4 w-4" />Reject</Button></>}
-        {a.app_status !== "WITHDRAWN" && <Button variant="ghost" loading={busy === "WITHDRAW"} onClick={() => act("WITHDRAW", "Mark this application as withdrawn?")}>Withdraw</Button>}</div>
+          <Button variant="danger" loading={busy === "REJECT"} onClick={() => act("REJECT", "Reject this application?")}><XCircle className="h-4 w-4" />Reject</Button></>}</div>
       <p className="flex items-start gap-1.5 text-[11px] text-app-muted"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />Approving needs verified documents and eligibility. Approval is recorded separately and <b>never</b> confirms an admission — that remains the existing “Verify admission” step on the lead.</p></Card>
   );
 }
 
 export function ApplicationDetail({ id, role }: { id: string; role: "ADMIN" | "COUNSELLOR" }) {
+  const router = useRouter(); const [removeOpen, setRemoveOpen] = useState(false);
   const admin = role === "ADMIN"; const q = useApplication(id); const hist = useApplicationHistory(id); const { data: dir } = useDirectory(); const base = admin ? "/admin" : "/counsellor";
   if (q.isLoading) return <div className="space-y-3"><Skeleton className="h-16 w-full" /><Skeleton className="h-72 w-full" /></div>;
   if (q.error) return <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} />;
@@ -54,6 +56,7 @@ export function ApplicationDetail({ id, role }: { id: string; role: "ADMIN" | "C
       <Link href={`${base}/applications`} className="inline-flex items-center gap-1 text-xs font-semibold text-app-muted hover:text-brand-accent"><ArrowLeft className="h-3.5 w-3.5" />Applications</Link>
       <Card className="p-4"><div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0"><p className="font-mono text-lg font-extrabold tracking-wide">{a.reference_number ?? "—"}</p>
+          <p className="text-xs text-app-muted">Lead ID <span className="font-mono font-semibold" data-testid="lead-id">{lead?.lead_code}</span></p>
           <p className="mt-0.5 text-sm"><Link className="font-semibold hover:text-brand-accent" href={`${base}/leads/${lead?.id}`}>{lead?.full_name}</Link> · {a.programme ?? "programme not set"} · Counsellor: {nameOf(dir, lead?.assigned_to ?? null)}</p>
           <div className="mt-2 flex flex-wrap gap-1.5"><Badge tone={statusTone(status)} dot>{APP_STATUS_LABEL[status] ?? status}</Badge><Badge tone="neutral">{a.method === "ONLINE" ? "Online" : a.method === "OFFLINE" ? "Offline" : "Manual tracking"}</Badge>{lead?.is_synthetic && <Badge tone="orange">TEST — not for admission</Badge>}
             <Badge tone="neutral">Documents: {VSTATUS[a.document_status]}</Badge><Badge tone="neutral">Eligibility: {VSTATUS[a.eligibility_status]}</Badge><Badge tone="neutral">Fee: {VSTATUS[a.fee_status]}</Badge></div></div>
@@ -61,7 +64,10 @@ export function ApplicationDetail({ id, role }: { id: string; role: "ADMIN" | "C
           {a.method && <a className="inline-flex h-9 items-center gap-2 rounded-lg border border-app-border bg-white px-3.5 text-sm font-semibold hover:bg-slate-50" href={`/api/applications/${id}/pdf`}><FileDown className="h-4 w-4" />{submitted ? "Download application PDF" : isDraft ? "Download draft PDF" : "Download pre-filled form"}</a>}
           {admin && submitted && <a className="inline-flex h-9 items-center gap-2 rounded-lg border border-app-border bg-white px-3.5 text-sm font-semibold hover:bg-slate-50" href={`/api/applications/${id}/pdf?kind=current`} title="Submitted data with the current office-use review fields">Review copy</a>}
           <a className="inline-flex h-9 items-center gap-2 rounded-lg border border-app-border bg-white px-3.5 text-sm font-semibold hover:bg-slate-50" href={BLANK_FORM_URL}><Download className="h-4 w-4" />Download blank form</a>
-        </div></div></Card>
+          {status !== "WITHDRAWN" && (admin || !submitted) && <Button variant="danger" onClick={() => setRemoveOpen(true)} data-testid="remove-application">{submitted ? <Ban className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}{submitted ? "Cancel application" : "Delete application"}</Button>}
+        </div></div>
+        {status === "WITHDRAWN" && <p role="status" className="mt-3 rounded-lg bg-slate-50 p-2.5 text-xs text-app-muted"><b>Cancelled.</b> This application no longer counts as active; the submitted form, documents and history are kept for the record.</p>}</Card>
+      <RemoveApplicationDialog appId={id} open={removeOpen} onOpenChange={setRemoveOpen} onDone={(r) => { if (r.action === "DELETED") router.push(`${base}/applications`); }} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">

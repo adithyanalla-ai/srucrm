@@ -212,7 +212,7 @@ export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;          // Vercel serverless r
 // ───────────────────────────── statuses ─────────────────────────────
 export const APP_STATUS_LABEL: Record<string, string> = {
   DRAFT: "Draft", AWAITING_FORM: "Awaiting completed form", SUBMITTED: "Submitted", FORM_RECEIVED: "Form received", DOCUMENTS_PENDING: "Documents pending",
-  UNDER_REVIEW: "Under review", APPROVED: "Approved", REJECTED: "Rejected", WITHDRAWN: "Withdrawn", TRACKED: "Tracked (manual)",
+  UNDER_REVIEW: "Under review", APPROVED: "Approved", REJECTED: "Rejected", WITHDRAWN: "Cancelled", TRACKED: "Tracked (manual)",
 };
 /** Statuses that count as a submitted application (online submitted or offline form received) and everything after. */
 export const SUBMITTED_STATUSES = ["SUBMITTED", "FORM_RECEIVED", "DOCUMENTS_PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED"];

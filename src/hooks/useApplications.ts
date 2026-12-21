@@ -12,7 +12,7 @@ export interface AppRow {
 }
 export interface AppDoc { id: string; application_id: string; kind: string; file_name: string; mime: string; size_bytes: number; status: "PENDING" | "VERIFIED" | "REJECTED"; status_note: string | null; version: number; is_current: boolean; uploaded_at: string; uploaded_by: string | null; verified_by: string | null; verified_at: string | null; superseded_at: string | null }
 export interface AppEvent { id: string; event: string; actor_id: string | null; details: Record<string, unknown>; created_at: string }
-export interface AppStats { total_submitted: number; online_submitted: number; offline_received: number; drafts: number; awaiting_offline: number; under_review: number; documents_pending: number; approved: number; rejected: number }
+export interface AppStats { total_submitted: number; online_submitted: number; offline_received: number; drafts: number; awaiting_offline: number; under_review: number; documents_pending: number; approved: number; rejected: number; cancelled?: number }
 
 const COLS = "id, lead_id, reference_number, method, app_status, submitted_at, created_at, started_at, programme, document_status, eligibility_status, fee_status, completion_pct, assigned_counsellor, form_data";
 

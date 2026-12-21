@@ -1,4 +1,5 @@
 "use client";
+import { LeadId } from "@/components/ui/LeadId";
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
@@ -46,7 +47,7 @@ export function FollowUpsView({ role }: { role: "ADMIN" | "COUNSELLOR" }) {
           return (
             <Card key={f.id} className={cn("p-3", late && "border-red-200")}>
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0"><Link href={`${L}/${f.lead_id}`} className="font-semibold hover:text-brand-accent">{l?.full_name ?? "Lead"}</Link><span className="ml-2 text-xs text-app-muted">{l?.programme}</span>
+                <div className="min-w-0"><LeadId code={l?.lead_code} className="mr-2" /><Link href={`${L}/${f.lead_id}`} className="font-semibold hover:text-brand-accent">{l?.full_name ?? "Lead"}</Link><span className="ml-2 text-xs text-app-muted">{l?.programme}</span>
                   <p className="mt-0.5 text-xs text-app-muted"><span className={late ? "font-semibold text-danger" : ""}>{fmtDateTimeY(f.scheduled_at)}</span> · {FOLLOW_UP_TYPE_MAP[f.type]}{admin ? ` · ${nameOf(dir, f.counsellor_id) ?? "Unassigned"}` : ""}{f.reschedule_count ? ` · rescheduled ${f.reschedule_count}×` : ""}</p>
                   {f.notes && <p className="mt-1 text-sm">{f.notes}</p>}</div>
                 <div className="flex flex-wrap items-center gap-1.5"><PriorityBadge priority={f.priority} />{late && <Badge tone="danger">Overdue</Badge>}

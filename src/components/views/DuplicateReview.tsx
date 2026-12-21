@@ -1,4 +1,5 @@
 "use client";
+import { LeadId } from "@/components/ui/LeadId";
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -37,7 +38,7 @@ function LeadCard({ l, title, fields, survivor }: { l: any; title: string; field
   return (
     <div className={`min-w-0 rounded-lg border p-3 ${survivor ? "border-brand-yellow bg-brand-cream/40" : "border-app-border bg-slate-50"}`}>
       <div className="flex items-center justify-between gap-2"><p className="text-[10px] font-bold uppercase text-app-muted">{title}</p>{survivor && <Badge tone="warn">Record that will be kept</Badge>}</div>
-      <Link href={`/admin/leads/${l.id}`} className="font-semibold hover:text-brand-accent">{l.full_name}</Link> <span className="text-[11px] text-app-muted">{l.lead_code}</span>
+      <Link href={`/admin/leads/${l.id}`} className="font-semibold hover:text-brand-accent">{l.full_name}</Link> <LeadId code={l.lead_code} />
       <dl className="mt-1">
         <Row k="Mobile" v={formatPhone(l.mobile)} hit={hit("MOBILE")} />
         <Row k="Alternate mobile" v={l.alternate_mobile ? formatPhone(l.alternate_mobile) : null} hit={hit("ALTERNATE_MOBILE")} />

@@ -26,7 +26,7 @@ describe("migration", () => {
   it("applies and the compat check is ok", async () => { const r = (await as(admin, "select public.crm_schema_compat() r"))[0].r; expect(r.missing).toEqual([]); expect(r.ok).toBe(true); expect(r.latest_migration).toMatch(/^00(19|20)/); });
   it("functions are authenticated-only; helpers are not callable; documents bucket is private", async () => {
     const rows = await adm(`select proname, has_function_privilege('anon', oid,'execute') an, has_function_privilege('authenticated', oid,'execute') a, has_function_privilege('service_role', oid,'execute') s from pg_proc where pronamespace='public'::regnamespace and (proname like 'crm_application_%' or proname in ('_next_application_no','_app_event','_app_lead_submitted'))`);
-    expect(rows.length).toBe(13);
+    expect(rows.length).toBe(16);                                                                  // + delete preview / delete / cancel (0025)
     for (const r of rows) { expect(r.an, r.proname).toBe(false); expect(r.s, r.proname).toBe(false); expect(r.a, r.proname).toBe(r.proname.startsWith("crm_")); }
     const hasStorage = (await adm("select to_regclass('storage.buckets') r"))[0].r; if (hasStorage) expect((await adm("select public from storage.buckets where id='application-documents'"))[0]?.public ?? false).toBe(false);
   });

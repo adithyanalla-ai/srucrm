@@ -1,4 +1,5 @@
 "use client";
+import { LeadId } from "@/components/ui/LeadId";
 import { PRODUCT, UNIVERSITY } from "@/lib/brand";
 import { BrandLockup } from "@/components/brand-lockup";
 import Image from "next/image";
@@ -85,7 +86,7 @@ function GlobalSearch({ base }: { base: string }) {
           {isFetching && !data ? <div className="space-y-2 p-3"><Skeleton className="h-8" /><Skeleton className="h-8" /></div>
             : data?.length ? <ul role="listbox">{data.map((l) => (
               <li key={l.id}><ActionLink href={`${base}/leads/${l.id}`} onClick={() => { setOpen(false); setQ(""); }} className="flex items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-slate-50">
-                <span className="min-w-0"><span className="block truncate font-semibold">{l.full_name}</span><span className="block truncate text-xs text-app-muted">{l.lead_code} · {l.mobile ?? "no mobile"} · {l.programme ?? "—"}</span></span>
+                <span className="min-w-0"><span className="block truncate font-semibold">{l.full_name}</span><span className="block truncate text-xs text-app-muted"><LeadId code={l.lead_code} className="mr-1" />{l.mobile ?? "no mobile"} · {l.programme ?? "—"}</span></span>
               </ActionLink></li>))}</ul>
               : <p className="px-3 py-4 text-center text-xs text-app-muted">No leads match “{term}”.</p>}
         </div>
@@ -101,7 +102,7 @@ function NotificationBell({ base }: { base: string }) {
   const { data } = useQuery({ queryKey: ["notifications", "bell", scope], enabled: open, queryFn: async () => {
     const f = scope === "TEST" ? true : scope === "ALL" ? null : false;
     // system notifications (no lead) are shown in every scope; lead notifications follow the lead's scope
-    const rows = unwrap(await supabaseBrowser().from("notifications").select("*, leads(is_synthetic)").order("created_at", { ascending: false }).limit(40)) as (Notification & { leads?: { is_synthetic: boolean } | null })[];
+    const rows = unwrap(await supabaseBrowser().from("notifications").select("*, leads(is_synthetic, lead_code)").order("created_at", { ascending: false }).limit(40)) as (Notification & { leads?: { is_synthetic: boolean; lead_code?: string } | null })[];
     return rows.filter((n) => f === null || !n.lead_id || n.leads?.is_synthetic === f).slice(0, 12);
   } });
   useEffect(() => { const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, []);
@@ -122,7 +123,7 @@ function NotificationBell({ base }: { base: string }) {
                 <li key={n.id}><button onClick={async () => { setOpen(false); if (!n.is_read) { await supabaseBrowser().rpc("crm_mark_notifications_read", { p_ids: [n.id] }); qc.invalidateQueries({ queryKey: ["nav-counts"] }); qc.invalidateQueries({ queryKey: ["notifications"] }); } if (n.link) router.push(n.link); }}
                   className={cn("flex w-full gap-2 px-3 py-2.5 text-left hover:bg-slate-50", !n.is_read && "bg-brand-cream/60")}>
                   <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", n.is_read ? "bg-transparent" : "bg-brand-yellow")} />
-                  <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold leading-tight">{n.title}</span>{n.body && <span className="block truncate text-xs text-app-muted">{n.body}</span>}<span className="text-[11px] text-slate-400">{relativeTime(n.created_at)}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block text-[13px] font-semibold leading-tight">{n.title} <LeadId code={n.leads?.lead_code} className="ml-1" /></span>{n.body && <span className="block truncate text-xs text-app-muted">{n.body}</span>}<span className="text-[11px] text-slate-400">{relativeTime(n.created_at)}</span></span>
                 </button></li>))}
           </ul>
           <ActionLink href={`${base}/notifications`} onClick={() => setOpen(false)} className="block border-t border-app-border px-3 py-2 text-center text-xs font-semibold text-brand-charcoal hover:bg-slate-50">View all notifications</ActionLink>

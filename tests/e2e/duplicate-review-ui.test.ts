@@ -139,7 +139,7 @@ describe.skipIf(!RUN)("Duplicate Review, monitoring and navigation (real browser
     expect(await d.getByRole("button", { name: "Merge", exact: true }).isDisabled()).toBe(true);
     await d.getByRole("button", { name: "Review later" }).click(); await page.getByRole("dialog").waitFor({ state: "detached", timeout: 30_000 });
     expect(await n("select count(*)::int n from public.duplicate_candidates where status='OPEN' and snoozed_until > now()")).toBe(1);
-    expect(await badge()).toBe(0);                                                                                           // snoozed items leave the badge until their date
+    await expect.poll(badge, { timeout: 20_000 }).toBe(0);                                                                      // snoozed items leave the badge until their date (re-read after the realtime-less refresh)
     expect(await n("select count(*)::int n from public.applications")).toBe(2);
   });
 
