@@ -16,6 +16,7 @@ import { CreateApplicationDialog } from "./CreateApplicationDialog";
 import { UploadCompletedDialog } from "./UploadCompletedDialog";
 import { statusTone } from "./ApplicationDetail";
 import { RemoveApplicationDialog } from "./RemoveApplicationDialog";
+import { LeadDeletionRequests } from "./LeadDeletionRequests";
 import { ActionLink } from "@/components/ui/ActionLink";
 
 const V = { NOT_STARTED: ["—", "neutral"], PENDING: ["Pending", "warn"], VERIFIED: ["Verified", "ok"], REJECTED: ["Rejected", "danger"] } as const;
@@ -96,6 +97,7 @@ export function ApplicationsManager({ role }: { role: "ADMIN" | "COUNSELLOR" }) 
         <a className="inline-flex h-9 items-center gap-2 rounded-lg border border-app-border bg-white px-3.5 text-sm font-semibold hover:bg-slate-50" href={BLANK_FORM_URL}><Download className="h-4 w-4" />Download blank form</a>
         <Button variant="primary" onClick={() => setCreate(true)}><Plus className="h-4 w-4" />Create application</Button></>} />
       <Summary s={stats.data} loading={stats.isLoading} />
+      <LeadDeletionRequests admin={admin} />
       <Card className="p-3">
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-[minmax(14rem,1.6fr)_repeat(3,minmax(9.5rem,1fr))_auto]">
           <div className="relative col-span-2 md:col-span-4 xl:col-span-1"><Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-app-muted" /><Input className="h-9 pl-9" aria-label="Search applications by name, mobile, Lead ID or application number" placeholder="Search name, mobile, Lead ID or application no." value={f.q} onChange={up("q")} /></div>

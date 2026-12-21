@@ -67,7 +67,7 @@ export function ApplicationDetail({ id, role }: { id: string; role: "ADMIN" | "C
           {status !== "WITHDRAWN" && (admin || !submitted) && <Button variant="danger" onClick={() => setRemoveOpen(true)} data-testid="remove-application">{submitted ? <Ban className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}{submitted ? "Cancel application" : "Delete application"}</Button>}
         </div></div>
         {status === "WITHDRAWN" && <p role="status" className="mt-3 rounded-lg bg-slate-50 p-2.5 text-xs text-app-muted"><b>Cancelled.</b> This application no longer counts as active; the submitted form, documents and history are kept for the record.</p>}</Card>
-      <RemoveApplicationDialog appId={id} open={removeOpen} onOpenChange={setRemoveOpen} onDone={(r) => { if (r.action === "DELETED") router.push(`${base}/applications`); }} />
+      <RemoveApplicationDialog appId={id} open={removeOpen} onOpenChange={setRemoveOpen} onDone={(r) => { if (r.action === "DELETED" || r.action === "DELETED_WITH_LEAD") router.push(`${base}/applications`); }} />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-4">

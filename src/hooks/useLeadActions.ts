@@ -16,7 +16,7 @@ export async function api<T = unknown>(url: string, method: "POST" | "PATCH" | "
 /** Invalidate everything a lead change can affect, so both workspaces re-read the persisted state. */
 export function useInvalidateCrm() {
   const qc = useQueryClient();
-  return () => ["leads", "lead", "stats", "charts", "pipeline", "nav-counts", "follow-ups", "queue", "team", "calendar", "sources", "campaigns", "performance", "applications", "application", "application-stats", "application-docs", "application-history", "admissions", "recent-status", "recent-activity", "calls", "wa", "notifications", "global-search", "import-overview", "assignment-audit"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  return () => ["leads", "lead", "stats", "charts", "pipeline", "nav-counts", "follow-ups", "queue", "team", "calendar", "sources", "campaigns", "performance", "applications", "application", "application-stats", "application-docs", "application-history", "lead-deletion-requests", "admissions", "recent-status", "recent-activity", "calls", "wa", "notifications", "global-search", "import-overview", "assignment-audit"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 }
 
 export function useUpdateLead(opts: { onSaved?: (r: any) => void; quiet?: boolean } = {}) {

@@ -12,7 +12,7 @@ export interface AppRow {
 }
 export interface AppDoc { id: string; application_id: string; kind: string; file_name: string; mime: string; size_bytes: number; status: "PENDING" | "VERIFIED" | "REJECTED"; status_note: string | null; version: number; is_current: boolean; uploaded_at: string; uploaded_by: string | null; verified_by: string | null; verified_at: string | null; superseded_at: string | null }
 export interface AppEvent { id: string; event: string; actor_id: string | null; details: Record<string, unknown>; created_at: string }
-export interface AppStats { total_submitted: number; online_submitted: number; offline_received: number; drafts: number; awaiting_offline: number; under_review: number; documents_pending: number; approved: number; rejected: number; cancelled?: number }
+export interface AppStats { total_submitted: number; online_submitted: number; offline_received: number; drafts: number; awaiting_offline: number; under_review: number; documents_pending: number; approved: number; rejected: number; cancelled?: number; deletion_requests_pending?: number }
 
 const COLS = "id, lead_id, reference_number, method, app_status, submitted_at, created_at, started_at, programme, document_status, eligibility_status, fee_status, completion_pct, assigned_counsellor, form_data";
 
@@ -45,3 +45,9 @@ export function useLeadApplication(leadId: string) {
   return useQuery({ queryKey: ["applications", "lead", leadId], queryFn: async () => unwrap(await supabaseBrowser().from("applications").select("id, reference_number, method, app_status, submitted_at, completion_pct").eq("lead_id", leadId).maybeSingle()) as { id: string; reference_number: string | null; method: string | null; app_status: string | null; submitted_at: string | null; completion_pct: number } | null });
 }
 export const appHref = (role: "ADMIN" | "COUNSELLOR", id: string) => `/${role === "ADMIN" ? "admin" : "counsellor"}/applications/${id}`;
+
+export interface LeadDeletionRequest { id: string; application_id: string; reference_number: string | null; lead_code: string | null; student_name: string | null; requested_by_name: string | null; reason: string | null; status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" | "SUPERSEDED"; decided_by_name: string | null; decided_at: string | null; decision_note: string | null; created_at: string; is_test: boolean }
+/** Requests to delete a student together with a draft application. RLS: administrators see all, a counsellor only their own. */
+export function useLeadDeletionRequests() {
+  return useQuery({ queryKey: ["lead-deletion-requests"], queryFn: async () => unwrap(await supabaseBrowser().from("lead_deletion_requests").select("id, application_id, reference_number, lead_code, student_name, requested_by_name, reason, status, decided_by_name, decided_at, decision_note, created_at, is_test").order("created_at", { ascending: false }).limit(40)) as LeadDeletionRequest[] });
+}

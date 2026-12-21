@@ -6,7 +6,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 export type LiveState = "connecting" | "live" | "reconnecting";
 
 /** Query-key prefixes that depend on lead data. A lead INSERT/UPDATE/DELETE (or a cascading delete of its rows) refreshes all of them. */
-export const LEAD_KEYS = ["leads", "lead", "stats", "charts", "pipeline", "nav-counts", "team", "sources", "campaigns", "queue", "applications", "application", "application-stats", "application-docs", "application-history", "admissions", "performance", "follow-ups", "calls", "calendar", "wa", "notifications", "global-search", "recent-status", "recent-activity", "import-overview", "assignment-audit"];
+export const LEAD_KEYS = ["leads", "lead", "stats", "charts", "pipeline", "nav-counts", "team", "sources", "campaigns", "queue", "applications", "application", "application-stats", "application-docs", "application-history", "lead-deletion-requests", "admissions", "performance", "follow-ups", "calls", "calendar", "wa", "notifications", "global-search", "recent-status", "recent-activity", "import-overview", "assignment-audit"];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Listener = { on: (...args: any[]) => any };
@@ -27,6 +27,7 @@ export function bindCrmListeners<C extends Listener>(channel: C, bump: (group: s
   t("applications", "ap", ["applications", "application", "application-stats", "lead", "stats", "team", "nav-counts"]);
   t("application_documents", "apd", ["application-docs", "application", "applications", "application-stats"]);
   t("application_history", "aph", ["application-history"]);
+  t("lead_deletion_requests", "ldr", ["lead-deletion-requests", "application-stats", "applications", "nav-counts"]);
   t("duplicate_candidates", "dc", ["leads", "nav-counts", "stats"]);          // sidebar badge + Duplicate Review tabs (administrators only receive these)
   t("lead_delivery_status", "lds", ["delivery-overview"]);
   return channel;
