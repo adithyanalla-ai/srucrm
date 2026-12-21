@@ -1,6 +1,6 @@
-import { BarChart3, BellRing, BookOpenCheck, CalendarDays, CheckCircle2, ClipboardList, Copy, FileBarChart, FileSpreadsheet, History, Inbox, KanbanSquare, LayoutDashboard, ListChecks, MessageCircle, PhoneCall, Plug, Settings, ShieldCheck, TrendingUp, UserCircle, UserPlus, Users, UsersRound, Megaphone, UserCheck, Sparkles, type LucideIcon } from "lucide-react";
+import { BarChart3, BellRing, BookOpenCheck, CalendarDays, CheckCircle2, ClipboardList, Copy, FileBarChart, FileSpreadsheet, History, Inbox, KanbanSquare, LayoutDashboard, ListChecks, MessageCircle, MessagesSquare, PhoneCall, Plug, Settings, ShieldCheck, TrendingUp, UserCircle, UserPlus, Users, UsersRound, Megaphone, UserCheck, Sparkles, type LucideIcon } from "lucide-react";
 
-export interface NavItem { label: string; href: string; icon: LucideIcon; count?: "unassigned" | "overdue" | "unread_messages" | "unread_notifications" | "new_leads" | "due_today" | "duplicates"; countTone?: "red" | "orange" }
+export interface NavItem { label: string; href: string; icon: LucideIcon; count?: "unassigned" | "overdue" | "unread_messages" | "unread_notifications" | "new_leads" | "due_today" | "duplicates" | "unread_social"; countTone?: "red" | "orange" }
 export interface NavGroup { title?: string; items: NavItem[] }
 
 export const ADMIN_NAV: NavGroup[] = [
@@ -16,6 +16,7 @@ export const ADMIN_NAV: NavGroup[] = [
     { label: "Import History", href: "/admin/import-history", icon: History },
   ] },
   { title: "Communication", items: [
+    { label: "Social Inbox", href: "/admin/social-inbox", icon: MessagesSquare, count: "unread_social", countTone: "orange" },
     { label: "WhatsApp Inbox", href: "/admin/whatsapp", icon: MessageCircle, count: "unread_messages", countTone: "orange" },
     { label: "Call History", href: "/admin/calls", icon: PhoneCall },
   ] },
@@ -51,6 +52,7 @@ export const COUNSELLOR_NAV: NavGroup[] = [
     { label: "Overdue Follow-ups", href: "/counsellor/follow-ups?tab=overdue", icon: History, count: "overdue", countTone: "red" },
     { label: "Applications", href: "/counsellor/applications", icon: BookOpenCheck },
     { label: "Calendar", href: "/counsellor/calendar", icon: CalendarDays },
+    { label: "Social Inbox", href: "/counsellor/social-inbox", icon: MessagesSquare, count: "unread_social", countTone: "orange" },
     { label: "WhatsApp Inbox", href: "/counsellor/inbox", icon: Inbox, count: "unread_messages", countTone: "orange" },
     { label: "My Performance", href: "/counsellor/performance", icon: TrendingUp },
     { label: "Profile", href: "/counsellor/profile", icon: UserCircle },

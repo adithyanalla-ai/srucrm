@@ -37,6 +37,8 @@ const AUTHENTICATED_ALLOWLIST = [
   // 0016 unrestricted distribution
   "crm_lead_delete_preview(uuid[],text)", "crm_lead_delete_execute(uuid[],text,text,boolean,text)",
   "crm_distribute_unassigned_preview(text)", "crm_distribute_unassigned_chunk(uuid[],uuid[],integer)",
+  // 0027 social inbox (permission-checked in SQL via _social_conv_for / _require_admin)
+  "crm_social_mark_read(uuid)", "crm_social_set_status(uuid,text,text)", "crm_social_assign(uuid,uuid)", "crm_social_add_note(uuid,text)", "crm_social_update_contact(uuid,jsonb)", "crm_social_set_followup(uuid,timestamptz,text)", "crm_social_match_candidates(uuid)", "crm_social_convert_to_lead(uuid,jsonb,uuid)", "crm_social_link_lead(uuid,uuid)", "crm_social_template_save(jsonb)", "crm_social_stats(timestamptz,timestamptz,text)", "crm_social_unread_count(text)", "crm_social_overview()",
   // 0019 application management
   "crm_application_create(uuid,text,jsonb)", "crm_application_save(uuid,jsonb,integer,integer)", "crm_application_submit(uuid,integer)",
   "crm_application_register_document(uuid,text,text,text,text,integer)", "crm_application_document_review(uuid,text,text)", "crm_application_review(uuid,text,jsonb)",

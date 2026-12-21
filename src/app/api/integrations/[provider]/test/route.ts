@@ -1,6 +1,7 @@
 import { authed, handler, ApiError } from "@/lib/server/api";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { GRAPH } from "@/lib/server/meta";
+import { verifySocial } from "@/lib/server/social";
 import { appUrl } from "@/lib/server/app-url";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,14 @@ export const POST = handler(async (req, { params }) => {
       const r = await get(`${GRAPH()}/me?fields=id,name&access_token=${encodeURIComponent(process.env.META_PAGE_ACCESS_TOKEN)}`);
       if (!r.ok) return set(r.json?.error?.code === 190 || r.status === 400 ? "PERMISSION_REQUIRED" : "CONNECTION_ERROR", `Meta rejected the token: ${r.json?.error?.message ?? r.status}`);
       return set("CONNECTED", null);
+    }
+    case "META_INSTAGRAM": case "META_FACEBOOK": {
+      // Real Graph calls with the configured Page token. "Connected" only when Meta confirmed the token, the Page and (for Facebook) the subscription.
+      const v = await verifySocial(provider === "META_INSTAGRAM" ? "INSTAGRAM" : "FACEBOOK");
+      if (v.status !== "VERIFIED") { const r = await set(v.status, v.message); return { ...r, checks: v.checks }; }
+      const { data: seen } = await db.from("webhook_events").select("id").eq("provider", provider).eq("status", "PROCESSED").limit(1);
+      const note = provider === "META_INSTAGRAM" && !seen?.length ? " The webhook is confirmed once the first Instagram message arrives." : "";
+      const r = await set("CONNECTED", null); return { ...r, message: `Credentials verified with Meta.${note}`, checks: v.checks };
     }
     case "META_MARKETING": {
       if (!process.env.META_MARKETING_ACCESS_TOKEN || !process.env.META_AD_ACCOUNT_ID) return set("NOT_CONFIGURED", "META_MARKETING_ACCESS_TOKEN and META_AD_ACCOUNT_ID are not set. Cost metrics show “Not Available” until verified spend exists.");
