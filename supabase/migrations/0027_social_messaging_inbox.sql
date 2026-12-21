@@ -664,4 +664,181 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public._lead_delete_classify(uuid[], text) from public, anon, authenticated, service_role;
 
+
+-- ───────────────────────── 11. repeat-enquiry wording ─────────────────────────
+-- _ingest_core (0023) is redefined unchanged except for the activity label: Instagram / Facebook Messenger enquiries are no longer described as "Meta Lead Ads".
+create or replace function public._ingest_core(p jsonb, p_actor uuid, p_allow_auto boolean)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare
+  ch public.lead_source := (p ->> 'channel')::public.lead_source;
+  acq public.lead_source := coalesce((p ->> 'acquisition_source')::public.lead_source, (p ->> 'channel')::public.lead_source);
+  ext text := nullif(trim(coalesce(p ->> 'external_id', '')), '');
+  mob text := public._norm_mobile(p ->> 'mobile');
+  alt text := public._norm_mobile(p ->> 'alternate_mobile');
+  em text := nullif(lower(trim(coalesce(p ->> 'email', ''))), '');
+  nm text := nullif(regexp_replace(trim(coalesce(p ->> 'full_name', '')), '\s+', ' ', 'g'), '');
+  yr int := coalesce(nullif(p ->> 'admission_year', '')::int, 2027);
+  prog text := nullif(trim(coalesce(p ->> 'programme', '')), '');
+  recv timestamptz := coalesce(nullif(p ->> 'received_at', '')::timestamptz, now());
+  consent boolean := coalesce((p ->> 'consent')::boolean, false);
+  synth boolean := coalesce((p ->> 'is_synthetic')::boolean, false);
+  cid uuid;
+  m public.leads%rowtype;
+  cand record;
+  new_lead_id uuid;
+  enq_id uuid;
+  dup boolean := false;
+  reason text;
+  review_with uuid; review_reason text; review_fields text[]; review_score numeric; review_category text;
+  sc numeric;
+  kind text := 'NEW';
+  label text;
+  src_label text;
+  assigned uuid;
+  code text;
+  prog_note text := '';
+begin
+  if mob is null and em is null and nm is null then
+    raise exception 'A lead needs at least a name, a valid mobile number or an email' using errcode = 'P0001';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('lead:' || coalesce(mob, em, ext, gen_random_uuid()::text), 0));
+
+  -- 1) Technical redelivery (webhook retry, double forwarding): the same channel + external id is never processed — or counted — twice.
+  if ext is not null then
+    select e.lead_id into new_lead_id from public.lead_enquiries e where e.channel = ch and e.external_id = ext;
+    if found then
+      return jsonb_build_object('lead_id', new_lead_id, 'is_new', false, 'duplicate_event', true);
+    end if;
+  end if;
+
+  cid := public._upsert_campaign(p, acq);
+  src_label := case ch when 'META' then (case when lower(coalesce(p ->> 'enquiry_type', '')) = 'social_message' and lower(coalesce(p ->> 'platform', '')) = 'instagram' then 'an Instagram message' when lower(coalesce(p ->> 'enquiry_type', '')) = 'social_message' and lower(coalesce(p ->> 'platform', '')) = 'facebook' then 'a Facebook Messenger message' else 'Meta Lead Ads' end) when 'WEBSITE' then 'the website' when 'WHATSAPP' then 'WhatsApp' when 'MANUAL' then 'a manual entry' else 'an import' end;
+
+  -- 2) Candidates share a contact detail (primary or alternate mobile, e-mail), the admission year AND the data scope (production never matches test data).
+  for cand in
+    select l.id, l.full_name, array_remove(array[
+             case when mob is not null and l.mobile = mob then 'MOBILE' end,
+             case when (mob is not null and l.alternate_mobile = mob) or (alt is not null and (l.mobile = alt or l.alternate_mobile = alt)) then 'ALTERNATE_MOBILE' end,
+             case when em is not null and lower(l.email) = em then 'EMAIL' end], null) as f
+      from public.leads l
+     where l.admission_year = yr and l.deleted_at is null and l.is_synthetic = synth
+       and ((mob is not null and (l.mobile = mob or l.alternate_mobile = mob))
+         or (alt is not null and (l.mobile = alt or l.alternate_mobile = alt))
+         or (em is not null and lower(l.email) = em))
+     order by (l.mobile = mob) desc nulls last, l.created_at
+  loop
+    if (ch = 'WHATSAPP' and 'MOBILE' = any (cand.f)) or public._names_alike(nm, cand.full_name) then
+      select * into m from public.leads where id = cand.id;
+      reason := cand.f[1];
+      exit;
+    end if;
+    sc := coalesce(similarity(lower(coalesce(nm, '')), lower(coalesce(cand.full_name, ''))), 0);
+    if review_with is null or cardinality(cand.f) > cardinality(review_fields) or (cardinality(cand.f) = cardinality(review_fields) and sc > review_score) then
+      review_with := cand.id; review_fields := cand.f; review_score := sc;
+    end if;
+  end loop;
+
+  if m.id is null and review_with is not null then
+    review_reason := case when 'MOBILE' = any (review_fields) then 'SHARED_MOBILE_DIFFERENT_NAME' when 'EMAIL' = any (review_fields) then 'SHARED_EMAIL_DIFFERENT_NAME' else 'SHARED_ALTERNATE_MOBILE_DIFFERENT_NAME' end;
+    review_category := case when review_score >= 0.6 then 'HIGH_CONFIDENCE' when cardinality(review_fields) >= 2 then 'AMBIGUOUS' else 'SHARED_CONTACT' end;
+  end if;
+
+  if m.id is not null then
+    -- ── same student enquiring again: add a touchpoint, fill blanks, never overwrite the original acquisition source ──
+    dup := true;
+    -- A website enquiry identical to one received seconds ago (different submission id) is an accidental double submit: kept for the record, not counted.
+    kind := case when ch = 'WEBSITE' and exists (
+        select 1 from public.lead_enquiries e where e.lead_id = m.id and e.channel = ch and e.enquiry_kind <> 'RAPID_REPEAT'
+           and coalesce(lower(e.programme_interest), '') = coalesce(lower(prog), '') and coalesce(e.enquiry_type, '') = coalesce(p ->> 'enquiry_type', '')
+           and abs(extract(epoch from (recv - e.received_at))) <= 120) then 'RAPID_REPEAT' else 'REPEAT' end;
+    if prog is not null and m.programme is not null and lower(prog) <> lower(m.programme) then prog_note := ' — new programme interest: ' || prog || ' (earlier: ' || m.programme || ')'; end if;
+    update public.leads set
+      latest_channel = ch, total_enquiries = total_enquiries + case when kind = 'RAPID_REPEAT' then 0 else 1 end,
+      full_name = case when full_name like 'Unknown%' and nm is not null then nm else full_name end,
+      email = coalesce(email, em),
+      alternate_mobile = coalesce(alternate_mobile, alt, case when mobile is distinct from mob then mob end),
+      state = coalesce(state, nullif(trim(coalesce(p ->> 'state', '')), '')),
+      district = coalesce(district, nullif(trim(coalesce(p ->> 'district', '')), '')),
+      qualification = coalesce(qualification, nullif(trim(coalesce(p ->> 'qualification', '')), '')),
+      stream = coalesce(stream, nullif(trim(coalesce(p ->> 'stream', '')), '')),
+      programme = coalesce(programme, prog),
+      preferred_language = coalesce(preferred_language, nullif(trim(coalesce(p ->> 'preferred_language', '')), '')),
+      campaign_id = coalesce(campaign_id, cid), campaign_name = coalesce(campaign_name, nullif(p ->> 'campaign_name', '')),
+      ad_name = coalesce(ad_name, nullif(p ->> 'ad_name', '')),
+      consent_given = consent_given or consent, consent_at = case when consent and not consent_given then now() else consent_at end,
+      version = version + 1
+    where id = m.id;
+    new_lead_id := m.id; code := m.lead_code;
+    insert into public.lead_enquiries (lead_id, channel, acquisition_source, platform, enquiry_type, external_id, campaign_id, campaign_name,
+      adset_id, adset_name, ad_id, ad_name, form_id, page_id, utm_source, utm_medium, utm_campaign, utm_content, utm_term, referrer, page_url,
+      programme_interest, was_duplicate, match_reason, enquiry_kind, received_at)
+    values (m.id, ch, acq, nullif(p ->> 'platform', ''), nullif(p ->> 'enquiry_type', ''), ext, cid, nullif(p ->> 'campaign_name', ''),
+      nullif(p ->> 'adset_id', ''), nullif(p ->> 'adset_name', ''), nullif(p ->> 'ad_id', ''), nullif(p ->> 'ad_name', ''), nullif(p ->> 'form_id', ''), nullif(p ->> 'page_id', ''),
+      nullif(p ->> 'utm_source', ''), nullif(p ->> 'utm_medium', ''), nullif(p ->> 'utm_campaign', ''), nullif(p ->> 'utm_content', ''), nullif(p ->> 'utm_term', ''),
+      nullif(p ->> 'referrer', ''), nullif(p ->> 'page_url', ''), prog, true, reason, kind, recv)
+    returning id into enq_id;
+    -- Consent given on a repeat enquiry is part of the student's consent history.
+    if consent and nullif(p ->> 'consent_text', '') is not null then
+      insert into public.consent_records (lead_id, channel, given, consent_text, consent_version)
+        values (m.id, ch, true, nullif(p ->> 'consent_text', ''), nullif(p ->> 'consent_version', ''));
+    end if;
+    perform public._log_activity(m.id, p_actor, 'ENQUIRY_RECEIVED',
+      case when kind = 'RAPID_REPEAT' then 'Same enquiry submitted again within 2 minutes via ' || src_label || ' (not counted as a new enquiry)'
+           else 'Another enquiry received via ' || src_label || coalesce(' (' || nullif(p ->> 'enquiry_type', '') || ')', '') || ' — matched to this student by ' || lower(replace(reason, '_', ' ')) || prog_note end,
+      jsonb_build_object('channel', ch, 'enquiry_id', enq_id, 'kind', kind));
+    if kind <> 'RAPID_REPEAT' then
+      if m.assigned_to is not null then
+        perform public._notify(m.assigned_to, 'REENQUIRY', 'Existing lead enquired again', m.full_name || ' contacted via ' || src_label, m.id, '/counsellor/leads/' || m.id);
+      else
+        perform public._notify_admins('REENQUIRY', 'Unassigned lead enquired again', m.full_name || ' contacted via ' || src_label, m.id, '/admin/leads/' || m.id);
+      end if;
+    end if;
+  else
+    -- ── new student ──
+    insert into public.leads (full_name, mobile, alternate_mobile, email, state, district, qualification, stream, programme, admission_year,
+      preferred_language, acquisition_source, acquisition_platform, latest_channel, campaign_id, campaign_name, ad_name,
+      consent_given, consent_at, priority, needs_review, is_synthetic, created_at)
+    values (coalesce(nm, 'Unknown student'), mob, alt, em, nullif(trim(coalesce(p ->> 'state', '')), ''), nullif(trim(coalesce(p ->> 'district', '')), ''),
+      nullif(trim(coalesce(p ->> 'qualification', '')), ''), nullif(trim(coalesce(p ->> 'stream', '')), ''), prog, yr,
+      nullif(trim(coalesce(p ->> 'preferred_language', '')), ''), acq, nullif(lower(p ->> 'platform'), ''), ch, cid, nullif(p ->> 'campaign_name', ''), nullif(p ->> 'ad_name', ''),
+      consent, case when consent then now() end, coalesce((p ->> 'priority')::public.lead_priority, 'MEDIUM'), review_with is not null,
+      synth, recv)
+    returning id, lead_code into new_lead_id, code;
+    label := case acq when 'META' then 'Meta' else initcap(lower(acq::text)) end;
+    insert into public.lead_enquiries (lead_id, channel, acquisition_source, platform, enquiry_type, external_id, campaign_id, campaign_name,
+      adset_id, adset_name, ad_id, ad_name, form_id, page_id, utm_source, utm_medium, utm_campaign, utm_content, utm_term, referrer, page_url,
+      programme_interest, was_duplicate, enquiry_kind, received_at)
+    values (new_lead_id, ch, acq, nullif(p ->> 'platform', ''), nullif(p ->> 'enquiry_type', ''), ext, cid, nullif(p ->> 'campaign_name', ''),
+      nullif(p ->> 'adset_id', ''), nullif(p ->> 'adset_name', ''), nullif(p ->> 'ad_id', ''), nullif(p ->> 'ad_name', ''), nullif(p ->> 'form_id', ''), nullif(p ->> 'page_id', ''),
+      nullif(p ->> 'utm_source', ''), nullif(p ->> 'utm_medium', ''), nullif(p ->> 'utm_campaign', ''), nullif(p ->> 'utm_content', ''), nullif(p ->> 'utm_term', ''),
+      nullif(p ->> 'referrer', ''), nullif(p ->> 'page_url', ''), prog, false, 'NEW', recv)
+    returning id into enq_id;
+    insert into public.consent_records (lead_id, channel, given, consent_text, consent_version)
+      values (new_lead_id, ch, consent, nullif(p ->> 'consent_text', ''), nullif(p ->> 'consent_version', ''));
+    perform public._log_activity(new_lead_id, p_actor, 'LEAD_RECEIVED',
+      'Lead received from ' || case when acq = 'META' and ch = 'WEBSITE' then 'the website (Meta ad click)'
+                                    when acq = 'META' then coalesce(initcap(nullif(p ->> 'platform', '')), 'Meta') || coalesce(' campaign ' || nullif(p ->> 'campaign_name', ''), '')
+                                    else src_label end,
+      jsonb_build_object('channel', ch, 'acquisition_source', acq, 'enquiry_id', enq_id));
+    perform public._notify_admins('NEW_LEAD', 'New lead received', coalesce(nm, 'Unknown student') || ' via ' || label, new_lead_id, '/admin/leads/' || new_lead_id, 'lead:' || new_lead_id::text);
+    if review_with is not null then
+      perform public._record_duplicate_candidate(new_lead_id, review_with, review_reason, review_category, review_fields, review_score);
+      perform public._refresh_needs_review(array[new_lead_id, review_with]);
+      perform public._notify_admins('DUPLICATE_REVIEW', 'Possible duplicate needs review', coalesce(nm, 'Unknown student') || ' shares contact details with another student', new_lead_id, '/admin/leads/duplicates', 'dup:' || new_lead_id::text);
+    end if;
+    if p_allow_auto then assigned := public._auto_assign(new_lead_id); end if;
+  end if;
+
+  return jsonb_build_object('lead_id', new_lead_id, 'lead_code', code, 'is_new', not dup, 'matched', dup, 'match_reason', reason,
+    'enquiry_id', enq_id, 'enquiry_kind', kind, 'duplicate_event', false, 'flagged_for_review', review_with is not null,
+    'duplicate_category', review_category, 'auto_assigned_to', assigned);
+exception when unique_violation then
+  if ext is not null then
+    select e.lead_id into new_lead_id from public.lead_enquiries e where e.channel = ch and e.external_id = ext;
+    if found then return jsonb_build_object('lead_id', new_lead_id, 'is_new', false, 'duplicate_event', true); end if;
+  end if;
+  raise;
+end $$;
+
 notify pgrst, 'reload schema';

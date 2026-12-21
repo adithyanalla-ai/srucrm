@@ -242,6 +242,8 @@ describe("collecting details, conversion and linking", () => {
     const ra = await convert(ana, a.conversation_id!, { full_name: "Zoya Khan", mobile: m }); const rb = await convert(ana, b.conversation_id!, { full_name: "Zoya Khan", mobile: m });
     expect(ra.created).toBe(true); expect(rb).toMatchObject({ created: false, matched: true, lead_id: ra.lead_id });
     expect((await adm("select count(*)::int n from public.leads where mobile=$1", [e164(m)]))[0].n).toBe(1);
+    const acts = (await adm("select summary from public.lead_activities where lead_id=$1", [ra.lead_id])).map((r: any) => r.summary).join(" | ");   // wording of the repeat enquiry
+    expect(acts).toMatch(/Facebook Messenger message/); expect(acts).not.toMatch(/Meta Lead Ads/);
   });
   it("a parent's shared mobile with a different student name is flagged for Duplicate Review, never merged", async () => {
     const m = mobile();
